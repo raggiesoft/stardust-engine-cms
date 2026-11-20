@@ -1,31 +1,30 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: 505.php (Note: Implements 504 Gateway Timeout logic)
- * CONTEXT: "Gateway Timeout" / Connection Latency View
+ * STARDUST ENGINE CMS - LEGACY 50X TIMEOUT FALLBACK VIEW (`errors/505.php`)
+ * ============================================================================
  *
- * PURPOSE:
- * Displays a themed timeout error page when the server fails to receive a timely
- * response from an upstream server (e.g. during heavy backend load or API failure).
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file, and why is it named `505.php` while showing `504`?
+ *   In older Apache/Nginx server templates, `505.php` was mapped as a catch-all
+ *   fallback view for upstream gateway timeouts (`504 Gateway Timeout`). Rather
+ *   than breaking older server configurations that still point `ErrorDocument` to
+ *   `errors/505.php`, this file is preserved for backwards compatibility and
+ *   explicitly sends `http_response_code(504)` with a "Gateway Timeout" card.
  *
- * ARCHITECTURAL ROLE:
- * Serves as the fallback view for 50x timeout errors. Currently named 505.php but
- * explicitly emits a 504 HTTP Response Code, used by Apache ErrorDocument directives.
+ * How do requests reach this file?
+ *   Loaded either standalone by web server error directives (`$is_standalone === true`)
+ *   or included inside `<main>` by the CMS router (`$is_standalone === false`).
  *
- * KEY COMPONENTS:
- * - Standalone Check: Injects `ROOT_PATH` and invokes header/footer includes if
- *   accessed directly by the web server outside of the CMS router flow.
- * - Thematic UI: Formatted as a "Connection Latency // Request Dropped" warning
- *   to maintain immersion.
- *
- * MAINTENANCE NOTES:
- * - There is a discrepancy between the filename (505.php) and the HTTP response
- *   code emitted (504). Consider aligning these if updating routing rules.
- * - Do not alter the `$is_standalone` check; it is required for proper rendering
- *   when bypassing the front controller.
+ * CRITICAL PHP HEADER RULE:
+ *   `<?php` must stay on Line 1 with zero HTML/whitespace above it so `http_response_code(504)`
+ *   can transmit HTTP status headers cleanly before any HTML output begins.
  * ============================================================================
  */
 
+// ----------------------------------------------------------------------------
+// STEP 1: STANDALONE ENVIRONMENT CHECK & HTTP 504 STATUS HEADER
+// ----------------------------------------------------------------------------
 $is_standalone = !defined('ROOT_PATH');
 
 if ($is_standalone) {
@@ -37,6 +36,11 @@ if ($is_standalone) {
 }
 ?>
 
+<?php
+// ----------------------------------------------------------------------------
+// STEP 2: RENDER THEMED CONNECTION LATENCY / TIMEOUT CARD
+// ----------------------------------------------------------------------------
+?>
 <div class="container py-5 d-flex flex-column justify-content-center" style="min-height: 70vh;">
     <div class="row justify-content-center text-center">
         <div class="col-lg-8">
@@ -60,6 +64,7 @@ if ($is_standalone) {
                 </div>
             </div>
             
+            <?php // `javascript:location.reload()` forces a full browser reload rather than an SPA soft transition. ?>
             <div class="d-flex justify-content-center gap-3 flex-wrap">
                 <a href="javascript:location.reload();" class="btn btn-outline-secondary rounded-pill px-4">
                     <i class="fa-solid fa-rotate-right me-2" aria-hidden="true"></i>Re-Establish Link
@@ -71,6 +76,9 @@ if ($is_standalone) {
 </div>
 
 <?php
+// ----------------------------------------------------------------------------
+// STEP 3: CLOSE STANDALONE SHELL IF OPENED IN STEP 1
+// ----------------------------------------------------------------------------
 if ($is_standalone) {
     echo '</main></div></div>';
     require_once ROOT_PATH . '/includes/footer.php';

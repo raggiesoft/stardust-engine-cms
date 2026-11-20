@@ -1,18 +1,28 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: overview.php
- * CONTEXT: Project Section / Root Landing View (`/project`)
+ * STARDUST ENGINE CMS - PROJECT HUB OVERVIEW (`pages/projects/overview.php`)
+ * ============================================================================
  *
- * PURPOSE:
- * Serves as the primary landing page for the `/project` namespace, providing
- * structural navigation (breadcrumbs and list groups) to all nested demo views.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file, and how does `"common"` inheritance shape its layout?
+ *   Mapped to `"/project"` in `data/routes/routes.json`:
+ *     `"/project": { "view": "pages/projects/overview", ... }`
+ *   Notice that `"/project"` in `routes.json` does NOT specify `"showSidebar"` or
+ *   `"sidebar"`—yet when you open `http://localhost:8000/project` in your browser,
+ *   a left-hand sidebar (`sidebar-default.php`) appears automatically!
+ *
+ *   WHY? Because `[RENAME_THIS_ROUTER].php` (Step 3A) merged `"common"` (`"showSidebar": true`,
+ *   `"sidebar": "sidebar-default"`) into `"/project"` automatically! Also notice our
+ *   naming convention: folder landing views are named `overview.php` (never linked as
+ *   `/project/overview`—always linked cleanly as `/project`!).
  * ============================================================================
  */
 ?>
 
 <div class="container py-4">
     
+    <?php // Accessible Breadcrumb Trail (`<nav aria-label="breadcrumb">` + `<ol>` ordered list + `aria-current="page"` on the active leaf) ?>
     <nav aria-label="breadcrumb" class="mb-4">
       <ol class="breadcrumb">
         <li class="breadcrumb-item"><a href="/" class="text-decoration-none">Home</a></li>
@@ -20,6 +30,7 @@
       </ol>
     </nav>
 
+    <!-- Section Header Explaining Route Inheritance -->
     <div class="row">
         <div class="col-12">
             <h1 class="fw-bold mb-3 border-bottom pb-2">Project Overview &amp; Route Inheritance</h1>
@@ -29,7 +40,9 @@
         </div>
     </div>
 
+    <!-- Two-Column Directory of Child Demo Pages (`col-lg-6` + `col-lg-6`) -->
     <div class="row mt-4 g-4">
+        <!-- Left Column: Routing, Query String, & Decoupled View Demos -->
         <div class="col-lg-6">
             <h2 class="h5 fw-bold text-uppercase text-body-secondary mb-3">
                 <i class="fa-solid fa-route me-2 text-primary" aria-hidden="true"></i>Routing &amp; Layout Demos
@@ -59,6 +72,7 @@
             </div>
         </div>
 
+        <!-- Right Column: Persistent Audio Player & Radio Aggregator Demos -->
         <div class="col-lg-6">
             <h2 class="h5 fw-bold text-uppercase text-body-secondary mb-3">
                 <i class="fa-solid fa-sliders me-2 text-primary" aria-hidden="true"></i>Media &amp; Module Demos

@@ -1,35 +1,42 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: 404.php
- * CONTEXT: "Page Not Found" Error View
+ * STARDUST ENGINE CMS - HTTP 404 "NOT FOUND" ERROR VIEW (`errors/404.php`)
+ * ============================================================================
  *
- * PURPOSE:
- * Displays a themed 404 Not Found error page to users when an requested resource,
- * file, or JSON route map cannot be located on the server.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is an HTTP 404 Error?
+ *   A `404 Not Found` HTTP status code tells the browser and search engines that
+ *   nobody is home at the requested URL—for example, if a user mistypes `/projcet`
+ *   instead of `/project`, or clicks an old broken link.
  *
- * ARCHITECTURAL ROLE:
- * This view can be loaded dynamically by the CMS router when a route isn't found,
- * or accessed directly (standalone) by the web server (e.g. via Apache ErrorDocument).
+ * How do requests reach this file? (Dual-Mode Architecture!)
+ *   1. Inside the Router (Most Common): When `[RENAME_THIS_ROUTER].php` checks
+ *      `data/routes/*.json` AND `/pages/` and finds no matching view, it sets
+ *      `http_response_code(404)` and calls `require_once __DIR__ . '/errors/404.php'`
+ *      right inside `<main id="main-content">`. Because `ROOT_PATH` is already defined,
+ *      `$is_standalone` is `false`—so even a 404 page works smoothly with `elara-spa.js`
+ *      and never interrupts your playing music!
+ *   2. Standalone Fallback (`$is_standalone === true`): If Nginx or Apache invokes
+ *      `404.php` directly (for example, on a missing static image rule), `ROOT_PATH`
+ *      is not yet defined, so this file bootstraps `header.php` and `footer.php` itself.
  *
- * KEY COMPONENTS:
- * - Standalone Check: Determines if the file was accessed directly by checking
- *   for the `ROOT_PATH` constant. If standalone, it bootstraps the environment
- *   and includes the global header/footer to ensure the error doesn't break out
- *   of the site theme.
- * - Thematic UI: Uses the Stardust Engine's UI/UX styling (e.g. "Signal Lost",
- *   "Return to Base") to keep the error state immersive within the lore.
- *
- * MAINTENANCE NOTES:
- * - Do not remove the `$is_standalone` logic, as the web server relies on it
- *   to render the full page wrapper when bypassing the front controller.
+ * CRITICAL PHP HEADER RULE:
+ *   Keep `<?php` on Line 1 with zero HTML/whitespace above it so `http_response_code(404)`
+ *   can safely send HTTP headers when running in standalone mode.
  * ============================================================================
  */
 
+// ----------------------------------------------------------------------------
+// STEP 1: CHECK IF LOADED DIRECTLY BY WEB SERVER OR INSIDE THE CMS ROUTER
+// ----------------------------------------------------------------------------
 $is_standalone = !defined('ROOT_PATH');
 
 if ($is_standalone) {
+    // Define `ROOT_PATH` two levels up (`stardust-engine-cms` root) so `header.php` and
+    // `footer.php` know where `/includes/` and `/data/` live on disk.
     define('ROOT_PATH', realpath(__DIR__ . '/../../'));
+    // Emit HTTP 404 status header so Google/Bing never index a missing URL as a real page.
     http_response_code(404);
     $pageTitle = "404 Not Found | Stardust Engine CMS";
     require_once ROOT_PATH . '/includes/header.php';
@@ -37,10 +44,18 @@ if ($is_standalone) {
 }
 ?>
 
+<?php
+// ----------------------------------------------------------------------------
+// STEP 2: RENDER THEMED "SIGNAL LOST" 404 UI
+// ----------------------------------------------------------------------------
+// Styled with Bootstrap's adaptive danger palette (`text-danger`, `border-danger`)
+// calibrated in `assets/css/root.css` to pass WCAG 2.1 AA contrast in Light & Dark Mode.
+?>
 <div class="container py-5 d-flex flex-column justify-content-center" style="min-height: 70vh;">
     <div class="row justify-content-center text-center">
         <div class="col-lg-8">
             
+            <?php // Satellite dish icon illustrating "Signal Lost"; hidden from screen readers via `aria-hidden="true"`. ?>
             <div class="mb-4">
                 <i class="fa-solid fa-satellite-dish fa-5x text-danger opacity-50" aria-hidden="true"></i>
             </div>
@@ -50,6 +65,7 @@ if ($is_standalone) {
                 <span class="text-danger">>></span> SIGNAL LOST
             </h2>
 
+            <?php // Friendly diagnostic box explaining common causes of a 404 in Stardust Engine CMS. ?>
             <div class="card bg-body-tertiary p-4 border-danger border-opacity-50 text-start mb-5 mx-auto shadow-sm" style="max-width: 600px;">
                 <div class="text-danger fw-bold mb-2 border-bottom border-danger border-opacity-25 pb-2">
                     <i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i>System Alert // Routing Failure
@@ -60,6 +76,7 @@ if ($is_standalone) {
                 </div>
             </div>
 
+            <?php // Standard internal link back to `/`; `elara-spa.js` transitions home without a hard reload! ?>
             <div class="d-flex justify-content-center gap-3 flex-wrap">
                 <a href="/" class="btn btn-outline-secondary rounded-pill px-4">
                     <i class="fa-solid fa-radar me-2" aria-hidden="true"></i>Return to Base
@@ -71,6 +88,9 @@ if ($is_standalone) {
 </div>
 
 <?php
+// ----------------------------------------------------------------------------
+// STEP 3: CLOSE STANDALONE HTML SHELL IF NEEDED
+// ----------------------------------------------------------------------------
 if ($is_standalone) {
     echo '</main></div></div>';
     require_once ROOT_PATH . '/includes/footer.php';

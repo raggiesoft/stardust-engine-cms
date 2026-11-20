@@ -1,21 +1,26 @@
 <?php
 /**
  * ============================================================================
- * STARDUST ENGINE CMS - GENERIC OVERVIEW TEMPLATE
+ * STARDUST ENGINE CMS - LAYOUT OVERRIDE ARTICLE VIEW (`pages/projects/about/overview.php`)
  * ============================================================================
  * 
- * ARCHITECTURE OVERVIEW:
- * This view serves as a standard, text-heavy content page template. It is 
- * designed to demonstrate best practices for structuring semantic HTML5 documents
- * within the Stardust layout wrapper, while overriding the parent directory's
- * sidebar configuration (`"sidebar": false` in `routes.json`).
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What does this page teach about Stardust Engine CMS?
+ *   1. Surgical Route Overrides: Even though `/project/about` lives inside the `/project`
+ *      section (whose `"common"` block in `data/routes/routes.json` sets `"showSidebar": true`),
+ *      its route entry in `routes.json` sets `"sidebar": false, "showSidebar": false`.
+ *      During `array_merge($commonConfig, $routeConfig)` in `[RENAME_THIS_ROUTER].php`,
+ *      that child setting wins—so `<aside>` disappears and `<main>` expands to full width!
+ *   2. Semantic HTML5 Document Landmarks: Notice how the prose is structured with `<article>`,
+ *      `<header>`, `<section>`, and `<footer>` tags instead of generic `<div>` soup! Screen
+ *      readers and search engines use these semantic HTML5 tags to understand article structure.
  * ============================================================================
  */
 ?>
 
 <div class="container py-4">
     
-    <!-- Semantic Breadcrumbs for Navigation -->
+    <!-- Semantic Breadcrumbs (`aria-current="page"` marks the current location for assistive tech) -->
     <nav aria-label="breadcrumb" class="mb-4">
       <ol class="breadcrumb">
         <li class="breadcrumb-item"><a href="/" class="text-decoration-none">Home</a></li>
@@ -24,14 +29,15 @@
       </ol>
     </nav>
 
-    <!-- Main Content Article -->
+    <!-- Semantic HTML5 `<article>` Container -->
     <article>
         <header class="mb-5">
             <h1 class="fw-bold text-body-emphasis">About the Stardust Engine Architecture</h1>
+            <?php // PHP `date("F Y")` formats the server's current month name (`F`) + 4-digit year (`Y`), e.g., `"November 2026"`. ?>
             <p class="text-body-secondary">Last Updated: <?php echo date("F Y"); ?></p>
         </header>
 
-        <!-- Section 1: Architecture -->
+        <!-- Section 1: Flat-File SSR Performance -->
         <section class="mb-5">
             <h2 class="h4 fw-bold mb-3">Zero-Database Flat-File Design</h2>
             <p>
@@ -46,7 +52,7 @@
             </div>
         </section>
 
-        <!-- Section 2: Accessibility -->
+        <!-- Section 2: Accessibility & Focus Management -->
         <section class="mb-5">
             <h2 class="h4 fw-bold mb-3">WCAG 2.1 AA Accessibility Standards</h2>
             <p>
@@ -54,7 +60,7 @@
             </p>
         </section>
         
-        <!-- Article Footer with Call to Action -->
+        <!-- Article-Scoped `<footer>` (Valid HTML5 inside `<article>`! Distinct from the page-level `<footer id="elara-master-footer">`) -->
         <footer class="border-top pt-4 d-flex gap-3 flex-wrap">
             <a href="/project/secret-page" class="btn btn-primary rounded-pill px-4">
                 Explore Decoupled Routing <i class="fa-solid fa-arrow-right ms-2" aria-hidden="true"></i>

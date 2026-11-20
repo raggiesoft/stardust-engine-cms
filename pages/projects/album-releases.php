@@ -1,23 +1,36 @@
 <?php
 /**
  * ============================================================================
- * STARDUST ENGINE CMS - ALBUM RELEASE TEMPLATE
+ * STARDUST ENGINE CMS - ALBUM RELEASE DEMO VIEW (`pages/projects/album-releases.php`)
  * ============================================================================
  * 
- * ARCHITECTURE OVERVIEW:
- * This view acts as a "Product & Media Page" template for musicians, podcasters,
- * and digital creators. It showcases how to integrate the CMS's DSP / Merch
- * routing component (`store-button.php`) and the persistent Stardust Audio Player
- * tracklist component (`_tracklist-downloader.php`) into a single layout.
- * 
- * OUT-OF-THE-BOX LOCAL DEMO:
- * Points `$album_path_web` to `/assets/json/sample-album`, which contains a
- * complete local `album.json`, `tracks.json`, SVG cover art, and Markdown lyrics
- * so developers can test the audio player and lyrics modal immediately after cloning!
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file, and how does Component Composition work in PHP?
+ *   Mapped to `/project/album-releases` in `data/routes/routes.json`, this page is
+ *   remarkably short (~85 lines) even though it renders a complete streaming store
+ *   selector, Schema.org `MusicAlbum` JSON-LD, interactive tracklist, Markdown lyrics
+ *   viewer, and persistent audio player integration!
+ *
+ *   HOW? Because of **Component Composition**:
+ *     1. We set `$storeProps = [...]` and `include` `includes/components/store-button.php`.
+ *     2. We set `$album_path_web = '/assets/json/sample-album'` and `include`
+ *        `includes/components/_tracklist-downloader.php`.
+ *   To create 20 different album pages on your own site, each page only needs to change
+ *   `$storeProps` and `$album_path_web`—zero duplicated tracklist or player code!
+ *
+ * TRY THIS LIVE IN YOUR BROWSER:
+ *   Click **Play** on Track 1 ("Orbital Handshake"), then click any link in the left
+ *   sidebar (`Project Overview`, `About`, `Decoupled View Mapping`). Watch the entire
+ *   page swap instantaneously via `elara-spa.js` while the music in `#global-player-zone`
+ *   never drops a single beat!
  * ============================================================================
  */
 
-// 1. Component Configuration: Store Button (`includes/components/store-button.php`)
+// ----------------------------------------------------------------------------
+// STEP 1: CONFIGURE PROPS FOR `store-button.php`
+// ----------------------------------------------------------------------------
+// Notice `'apparel' => ''` is intentionally blank: `store-button.php` checks `!empty($url)`
+// and automatically hides empty links while rendering `'vinyl'` and `'cd'`!
 $storeProps = [
     'type'    => 'album',
     'size'    => 'medium',
@@ -30,8 +43,11 @@ $storeProps = [
     'apparel' => '' // Leave blank to hide the apparel link
 ];
 
-// 2. Component Configuration: Tracklist Downloader (`includes/components/_tracklist-downloader.php`)
-// Points to the included local sample album payload in `/assets/json/sample-album`
+// ----------------------------------------------------------------------------
+// STEP 2: POINT `_tracklist-downloader.php` TO OUR BUNDLED SAMPLE ALBUM FOLDER
+// ----------------------------------------------------------------------------
+// `/assets/json/sample-album` ships right inside the repository with `album.json`, `tracks.json`,
+// `album-art.svg`, and 3 `.md` lyric sheets in `lyrics/` so everything works offline out-of-the-box!
 $album_path_web = '/assets/json/sample-album';
 ?>
 
@@ -47,7 +63,7 @@ $album_path_web = '/assets/json/sample-album';
     </nav>
 
     <div class="row mb-5 align-items-center">
-        <!-- Album Artwork Section -->
+        <!-- Left Column (4/12 on tablets+): Square 1:1 Album Cover Art (`aspect-ratio: 1/1; object-fit: cover;`) -->
         <div class="col-md-4 mb-4 mb-md-0">
             <img src="<?php echo htmlspecialchars($album_path_web); ?>/album-art.svg" 
                  alt="Neon Horizon Sample Album Cover" 
@@ -55,7 +71,7 @@ $album_path_web = '/assets/json/sample-album';
                  style="aspect-ratio: 1/1; object-fit: cover;">
         </div>
         
-        <!-- Album Header & E-Commerce Component Section -->
+        <!-- Right Column (8/12 on tablets+): Album Title, Instructions, & Reusable Store Button Component -->
         <div class="col-md-8 px-md-4">
             <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill px-3 py-1 mb-2 font-monospace">
                 PERSISTENT SPA AUDIO MODULE DEMO
@@ -67,14 +83,14 @@ $album_path_web = '/assets/json/sample-album';
                 Click <strong>Play</strong> on any track below to launch the floating Sticky Audio Player, then click any link in the sidebar or header—notice how audio playback continues without interruption as the Elara SPA router swaps the page!
             </p>
 
-            <!-- Inject the DSP / Merch Routing Component -->
+            <!-- Reusable Component #1: Streaming & Physical Merch Split Dropdown (`$storeProps` passed via shared PHP scope) -->
             <div class="mb-3">
                 <?php include ROOT_PATH . '/includes/components/store-button.php'; ?>
             </div>
         </div>
     </div>
 
-    <!-- Audio Player & Tracklist Component Section -->
+    <!-- Reusable Component #2: Interactive Tracklist, JSON-LD Injector, & `stardust-player.js` Playlist Dispatcher -->
     <div class="row">
         <div class="col-12">
             <?php include ROOT_PATH . '/includes/components/_tracklist-downloader.php'; ?>

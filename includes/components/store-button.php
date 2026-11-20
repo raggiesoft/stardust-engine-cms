@@ -1,37 +1,33 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: store-button.php
- * VERSION: V2 (DSP Streaming + Physical Merch Routing)
+ * STARDUST ENGINE CMS - DSP STREAMING & MERCH BUTTON (`includes/components/store-button.php`)
+ * ============================================================================
  *
- * PURPOSE:
- * Renders a dynamically grouped set of external links routing users to their
- * preferred streaming platform (Spotify, Apple, etc.) or physical merchandise
- * stores (Vinyl, CD, Apparel).
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file?
+ *   A reusable "Props-Driven PHP Component" (very similar to passing `props` into a
+ *   React or Vue component!). Before including this file, a parent page (such as
+ *   `pages/projects/album-releases.php`) defines a `$storeProps` associative array:
+ *     `$storeProps = ['type' => 'album', 'spotify' => '...', 'vinyl' => '...'];`
+ *     `include ROOT_PATH . '/includes/components/store-button.php';`
  *
- * ARCHITECTURAL ROLE:
- * A reusable UI component designed to be included across artist pages, album pages,
- * and tracklist views. It reads `$storeProps` configured in the parent scope.
- *
- * KEY COMPONENTS:
- * - Streaming Dropdown: Uses `localStorage` (via external JS) to remember the user's
- *   preferred DSP and defaults the primary button to that service.
- * - Merch Dropdown: Conditionally rendered only if physical merchandise links are
- *   provided in `$storeProps`.
- * - URL Generation: Dynamically switches routing logic between `artist` endpoints
- *   and `album` endpoints based on the `$type` parameter.
- *
- * MAINTENANCE NOTES:
- * - Ensure `$storeProps` is populated before including this file. Expected keys:
- *   'type', 'size', 'spotify', 'apple', 'amazon', 'youtube', 'vinyl', 'cd', 'apparel'.
- * - External JS handles the `store-selector-link` click events to set global preferences.
+ * What UI does it output?
+ *   1. A Bootstrap **Split Dropdown Button** ("Listen on Spotify | v") that links to
+ *      Spotify, Apple Music, Amazon Music, or YouTube Music—switching its URL format
+ *      automatically depending on whether `$storeProps['type']` is `'album'` or `'artist'`.
+ *   2. An optional **"Buy Physical"** dropdown button that appears ONLY when at least
+ *      one physical merchandise link (`vinyl`, `cd`, or `apparel`) is non-empty!
  * ============================================================================
  */
 
+// ----------------------------------------------------------------------------
+// STEP 1: READ COMPONENT PROPS WITH SAFE FALLBACK DEFAULTS (`??`)
+// ----------------------------------------------------------------------------
 $type = $storeProps['type'] ?? 'album'; 
 $size = $storeProps['size'] ?? 'medium';
 
-// 1. The IDs for each streaming platform
+// 1. Streaming Service Catalog IDs (any empty `''` service will be automatically hidden from the dropdown!)
 $ids = [
     'spotify' => $storeProps['spotify'] ?? '',
     'apple'   => $storeProps['apple'] ?? '',
@@ -39,14 +35,14 @@ $ids = [
     'youtube' => $storeProps['youtube'] ?? ''
 ];
 
-// 2. The URLs for Physical Merchandise (Cloudflare Subdomains)
+// 2. Physical Merchandise Storefront URLs (e.g., Vinyl LP, CD, or Apparel)
 $physical = [
     'vinyl'   => $storeProps['vinyl'] ?? '',
     'cd'      => $storeProps['cd'] ?? '',
     'apparel' => $storeProps['apparel'] ?? ''
 ];
 
-// Configuration array for streaming platforms
+// Visual styling dictionary mapping each streaming platform to its Bootstrap color token & Font Awesome brand icon
 $platforms = [
     'spotify' => ['color' => 'success', 'icon' => 'fa-brands fa-spotify', 'text' => 'Spotify'],
     'apple'   => ['color' => 'danger',  'icon' => 'fa-brands fa-apple',   'text' => 'Apple Music'],
@@ -54,14 +50,20 @@ $platforms = [
     'youtube' => ['color' => 'danger',  'icon' => 'fa-brands fa-youtube', 'text' => 'YouTube']
 ];
 
-// Configuration array for physical merchandise
+// Visual styling dictionary for physical edition links
 $merchConfig = [
     'vinyl'   => ['color' => 'warning', 'icon' => 'fa-solid fa-record-vinyl', 'text' => '12" Vinyl LP'],
     'cd'      => ['color' => 'secondary', 'icon' => 'fa-solid fa-compact-disc', 'text' => 'CD / Box Set'],
     'apparel' => ['color' => 'primary', 'icon' => 'fa-solid fa-shirt', 'text' => 'Apparel & Gear']
 ];
 
-// Build the specific URLs based on type (Album vs Artist)
+// ----------------------------------------------------------------------------
+// STEP 2: BUILD PLATFORM URLS DYNAMICALLY (`artist` VS. `album` ENDPOINTS)
+// ----------------------------------------------------------------------------
+// PHP DOUBLE-QUOTED STRING INTERPOLATION:
+// In PHP, single-quoted strings (`'hello $name'`) print `$name` literally, whereas
+// double-quoted strings (`"https://open.spotify.com/album/{$ids['spotify']}"`) evaluate
+// variables inside `{...}`—just like JavaScript backtick template literals (`` `${...}` ``)!
 $urls = [
     'spotify' => $type === 'artist' ? "https://open.spotify.com/artist/{$ids['spotify']}" : "https://open.spotify.com/album/{$ids['spotify']}",
     'apple'   => $type === 'artist' ? "https://music.apple.com/us/artist/{$ids['apple']}" : "https://music.apple.com/us/album/{$ids['apple']}",
@@ -69,18 +71,19 @@ $urls = [
     'youtube' => $type === 'artist' ? "https://music.youtube.com/channel/{$ids['youtube']}" : "https://music.youtube.com/playlist?list={$ids['youtube']}"
 ];
 
-// Size formatting
+// Map human-readable size prop (`'large'`, `'small'`, `'medium'`) to Bootstrap's `.btn-lg` / `.btn-sm` classes
 $btnSize = ($size === 'large') ? 'btn-lg' : (($size === 'small') ? 'btn-sm' : '');
 
-// Set the initial default (this will be overwritten by JS if the user has a saved preference)
+// Initial server-rendered default service
 $default = 'spotify'; 
 
-// Check if we have any physical merch links
+// Boolean check: returns `true` if AT LEAST ONE physical merch URL (`||` = OR) was supplied!
 $hasMerch = !empty($physical['vinyl']) || !empty($physical['cd']) || !empty($physical['apparel']);
 ?>
 
 <div class="d-flex flex-wrap gap-2">
     
+    <?php // PART 1: Split Streaming Button Group (Left half opens default store; Right caret opens platform picker dropdown) ?>
     <div class="btn-group dynamic-store-group shadow-sm" role="group">
         <a href="<?php echo $urls[$default]; ?>" 
            class="btn btn-<?php echo $platforms[$default]['color']; ?> <?php echo $btnSize; ?> main-store-btn fw-bold px-4"
@@ -100,6 +103,7 @@ $hasMerch = !empty($physical['vinyl']) || !empty($physical['cd']) || !empty($phy
                     <span class="d-block small text-muted lh-sm" style="font-size: 0.8em;">Select your preferred app. We will remember it for all future albums.</span>
                 </div>
             </li>
+            <?php // Loop through `$platforms`, rendering an `<li>` ONLY for platforms whose ID in `$ids[$key]` is non-empty! ?>
             <?php foreach ($platforms as $key => $data): ?>
                 <?php if (!empty($ids[$key])): ?>
                     <li>
@@ -119,6 +123,7 @@ $hasMerch = !empty($physical['vinyl']) || !empty($physical['cd']) || !empty($phy
         </ul>
     </div>
 
+    <?php // PART 2: Conditional Physical Merch Dropdown (Completely omitted from DOM if `$hasMerch` is false!) ?>
     <?php if ($hasMerch): ?>
     <div class="btn-group shadow-sm" role="group">
         <button type="button" class="btn btn-outline-warning <?php echo $btnSize; ?> dropdown-toggle fw-bold px-4" data-bs-toggle="dropdown" aria-expanded="false">
@@ -131,6 +136,7 @@ $hasMerch = !empty($physical['vinyl']) || !empty($physical['cd']) || !empty($phy
                     <span class="d-block small text-muted lh-sm" style="font-size: 0.8em;">Orders fulfilled via our on-demand partners.</span>
                 </div>
             </li>
+            <?php // Notice in `album-releases.php`, `'vinyl'` and `'cd'` have URLs while `'apparel' => ''` is blank—so Vinyl and CD render, and Apparel hides automatically! ?>
             <?php foreach ($physical as $key => $url): ?>
                 <?php if (!empty($url)): ?>
                     <li>

@@ -1,46 +1,66 @@
 <?php
 /**
  * =========================================================================================
- * ARCHITECTURAL OVERVIEW: header.php
+ * STARDUST ENGINE CMS - GLOBAL DOCUMENT HEAD & TOP NAVBAR (`includes/header.php`)
  * =========================================================================================
- * This script serves as the global HTML `<head>` and top-level `<header>` shell
- * for the Stardust Engine CMS. It handles dynamic theme resolution, brand font generation,
- * metadata rendering (SEO, OpenGraph, Twitter Cards, Schema.org), critical asset preloading,
- * and the instantiation of the Elara Single Page Application (SPA) lifecycle hooks.
- * 
- * OUT-OF-THE-BOX DEVELOPER EXPERIENCE:
- * - Loads Bootstrap 5.3.8 CSS, Bootstrap Icons 1.11.3, and Font Awesome Free 6.7.2 via
- *   public CDNs so cloned repositories work immediately with zero private tokens required.
- * - Supports optional `fontAwesomeKit` and `webAwesomeKit` overrides in `data/settings.json`.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file?
+ *   Every HTML web page starts with `<!doctype html>`, `<html lang="en">`, a `<head>` block
+ *   (invisible metadata for browsers, search engines, and social media previews), and the
+ *   visible top `<header>` navigation bar. Instead of repeating these ~450 lines in every
+ *   page inside `/pages/`, our router (`[RENAME_THIS_ROUTER].php`) includes `header.php`
+ *   once at the top of every rendered response!
  *
- * FUTURE MAINTENANCE NOTES:
- * - When altering the theme logic, ensure compatibility with `data-bs-theme`.
- * - The loader mechanism (`#page-loader`) relies on custom JS heartbeat logic.
- *   Changes to its timing may affect perceived performance during Elara SPA transitions.
- * - Hamburger menu animation uses a custom 3-span CSS transform setup. Keep `.hamburger-icon`
- *   CSS aligned with any new toggle states.
+ * How do requests reach this file, and what variables feed into it?
+ *   Included via `require_once ROOT_PATH . '/includes/header.php'` inside `[RENAME_THIS_ROUTER].php`
+ *   (or inside standalone `errors/*.php` pages). Because PHP `require_once` shares variable
+ *   scope with its caller, this file reads `$settings`, `$pageConfig`, `$pageTitle`,
+ *   `$currentPageTheme`, `$ogTitle`, `$ogDescription`, `$ogImage`, `$ogUrl`, and `$currentHeaderMenu`.
+ *
+ * Key Web Concepts Demonstrated Inside This File:
+ *   1. XSS Protection with `htmlspecialchars()`: Converts `<`, `>`, `"`, `&` into safe HTML
+ *      entities so untrusted or special characters can never break attributes or inject `<script>` tags.
+ *   2. SEO, OpenGraph (`og:*`), Twitter Cards, & Schema.org JSON-LD: Gives Discord, iMessage,
+ *      Slack, LinkedIn, X/Twitter, and Google rich link preview cards with titles & images!
+ *   3. Zero-FOUC Theme Bootstrapping: Runs a tiny synchronous JavaScript IIFE inside `<head>`
+ *      BEFORE `<body>` paints, setting `data-bs-theme="dark"` or `"light"` in 0ms so users in
+ *      Dark Mode never get blinded by a white flash on initial page load!
+ *   4. Accessibility First: Includes a keyboard "Skip to Main Content" link (`#main-content`),
+ *      ARIA attributes (`aria-label`, `aria-expanded`, `aria-hidden`), and Elara `#page-loader`.
+ *
+ * CRITICAL PHP HEADER RULE:
+ *   Keep `<?php` on Line 1 with zero whitespace or HTML comments above it!
  * =========================================================================================
  */
 
 // -----------------------------------------------------------------------------------------
-// 1. Context Resolution & Theme Bootstrapping
+// STEP 1: RESOLVE SITE CONTEXT & FORCED DARK MODE CHECK
 // -----------------------------------------------------------------------------------------
+// Grab the current site slug and theme name passed down from `[RENAME_THIS_ROUTER].php`.
 $site  = $currentSite ?? 'default';
 $theme = $currentPageTheme ?? 'light';
 
-// --- FORCE DARK MODE LOGIC ---
+// Check if this page's theme (e.g., `"dark"`, `"space-theme"`, `"terminal"`) appears in
+// `settings.json`'s `"forceDarkThemes"` list. Notice `in_array($needle, $haystack, true)`:
+// passing `true` as the 3rd argument enforces STRICT type checking (`===` instead of loose `==`),
+// a PHP best practice just like preferring `===` over `==` in JavaScript!
 $dark_themes = $settings['forceDarkThemes'] ?? ['dark'];
 $force_dark_mode = in_array($theme, $dark_themes, true);
 
 // -----------------------------------------------------------------------------------------
-// 2. Brand Font Initialization
+// STEP 2: BUILD SAFE CSS `font-family` STACK FROM JSON ARRAY
 // -----------------------------------------------------------------------------------------
+// `settings.json` (or a route override) stores `"brandFont": ["system-ui", "-apple-system", "sans-serif"]`.
 $font_stack = $pageConfig['brandFont'] ?? $settings['brandFont'] ?? ['system-ui', 'sans-serif'];
 
 if (!is_array($font_stack) || empty($font_stack)) { 
     $font_stack = ['system-ui', 'sans-serif']; 
 }
 
+// In CSS, generic font keywords (`sans-serif`, `system-ui`, `monospace`) MUST NOT be wrapped in
+// quotes, whereas named multi-word fonts (`'Space Grotesk'`) SHOULD be wrapped in quotes!
+// `array_map()` works just like `.map()` in JavaScript, transforming each font item in the array,
+// and `implode(', ', ...)` works just like `.join(', ')` in JavaScript!
 $css_font_parts = array_map(function($font) {
     $generics = ['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui'];
     return in_array(strtolower($font), $generics, true) ? $font : "'$font'";
@@ -49,8 +69,10 @@ $css_font_parts = array_map(function($font) {
 $brand_font_css = implode(', ', $css_font_parts);
 
 // -----------------------------------------------------------------------------------------
-// 3. Critical Image Preloading Collection
+// STEP 3: COLLECT CRITICAL ABOVE-THE-FOLD LOGO IMAGES FOR `<link rel="preload">`
 // -----------------------------------------------------------------------------------------
+// Preloading the navbar logo tells the browser to start downloading it immediately alongside CSS
+// so the top navigation bar never pops in late (improving Largest Contentful Paint / LCP).
 $critical_images = [];
 if (!empty($pageConfig['navbarBrandLogo'])) {
     $critical_images[] = $pageConfig['navbarBrandLogo'];
@@ -61,7 +83,11 @@ if (!empty($pageConfig['navbarBrandLogoDark'])) {
     $critical_images[] = $pageConfig['navbarBrandLogoDark'];
 }
 
-// Resolve canonical URL safely for both CLI dev server and production HTTPS
+// -----------------------------------------------------------------------------------------
+// STEP 4: RESOLVE CANONICAL & SOCIAL SHARE METADATA FALLBACKS
+// -----------------------------------------------------------------------------------------
+// Ensure every metadata variable has a valid value even when `header.php` is loaded directly
+// by a standalone error page (`errors/404.php`, `errors/500.php`) where the router didn't run!
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 $host = $_SERVER['HTTP_HOST'] ?? 'localhost:8000';
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -73,16 +99,19 @@ $resolvedOgDesc = $ogDescription ?? 'A blazing-fast, zero-database flat-file CMS
 $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-default.svg');
 ?>
 <!doctype html>
+<?php // `lang="en"` tells screen readers which pronunciation dictionary to use; `data-bs-theme="dark"` is injected server-side only when forced by route config. ?>
 <html lang="en" class="h-100" <?php echo $force_dark_mode ? 'data-bs-theme="dark"' : ''; ?>>
   <head>
     
     <?php 
     /**
      * -------------------------------------------------------------------------------------
-     * Analytics Integration (Google Tag Manager)
+     * OPTIONAL ANALYTICS INTEGRATION (`data/settings.json`)
      * -------------------------------------------------------------------------------------
-     * Injects the gtag.js tracking code solely if explicitly enabled and configured
-     * with a valid tracking ID in `data/settings.json`.
+     * Disabled (`"enabled": false`) out of the box for complete privacy! Only outputs the
+     * Google Analytics `gtag.js` snippet if an administrator explicitly turns it on and
+     * supplies a `trackingId` in `data/settings.json`. Notice PHP's `if (...): ... endif;`
+     * alternative syntax, which makes conditional HTML blocks clean and easy to read!
      */
     if (
         isset($settings['analytics']['enabled']) && 
@@ -100,15 +129,16 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
         </script>
     <?php endif; ?>
 
-    <!-- Standard meta definitions for character set and responsive viewport scaling -->
+    <!-- Character encoding (`utf-8` supports international accents & emoji) and mobile responsive scaling -->
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     
-    <!-- Render the dynamically resolved page title -->
+    <!-- Primary Browser Tab Title & Search Engine Snippet Description -->
+    <!-- SECURITY NOTE: `htmlspecialchars()` escapes `<`, `>`, `&`, and `"` to prevent Cross-Site Scripting (XSS)! -->
     <title><?php echo htmlspecialchars($resolvedTitle); ?></title>
     <meta name="description" content="<?php echo htmlspecialchars($resolvedOgDesc); ?>">
     
-    <!-- Open Graph / Social Media Metadata Block -->
+    <!-- Open Graph (`og:*`) Protocol Tags: Read by Discord, iMessage, Slack, Facebook, and LinkedIn when someone pastes a link! -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="<?php echo htmlspecialchars($resolvedSiteName); ?>">
     <meta property="og:title" content="<?php echo htmlspecialchars($resolvedOgTitle); ?>">
@@ -116,20 +146,23 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
     <meta property="og:image" content="<?php echo htmlspecialchars($resolvedOgImage); ?>">
     <meta property="og:url" content="<?php echo htmlspecialchars($resolvedCanonicalUrl); ?>">
 
-    <!-- Twitter Card Metadata Block -->
+    <!-- Twitter / X Large Summary Card Tags -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="<?php echo htmlspecialchars($resolvedOgTitle); ?>">
     <meta name="twitter:description" content="<?php echo htmlspecialchars($resolvedOgDesc); ?>">
     <meta name="twitter:image" content="<?php echo htmlspecialchars($resolvedOgImage); ?>">
 
-    <!-- Authoritative Canonical URL -->
+    <!-- Canonical URL: Tells search engines the single official URL for this page to prevent duplicate-URL penalties -->
     <link rel="canonical" href="<?php echo htmlspecialchars($resolvedCanonicalUrl); ?>">
 
     <?php
     /**
      * -------------------------------------------------------------------------------------
-     * Structured Data Injection (Schema.org)
+     * STRUCTURED DATA INJECTION (Schema.org JSON-LD)
      * -------------------------------------------------------------------------------------
+     * Search engines understand machine-readable JSON-LD (`application/ld+json`) far more
+     * reliably than scraping HTML tags. `json_encode(..., JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)`
+     * serializes our PHP `$schema` associative array into clean JSON without escaping `/` as `\/`.
      */
     $schema = [
         "@context" => "https://schema.org",
@@ -146,28 +179,32 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
     <?php
     /**
      * -------------------------------------------------------------------------------------
-     * Core CSS Asset Queue (Bootstrap 5.3.8 + Icons + Stardust Design System)
+     * CORE CSS ASSET QUEUE (CASCADE ORDER MATTERS!)
      * -------------------------------------------------------------------------------------
-     * Uses public CDNs out-of-the-box so developers cloning the repo need zero paid keys.
+     * Why load Bootstrap FIRST and our `/assets/css/*.css` files SECOND?
+     * The "C" in CSS stands for "Cascading": when two rules have equal specificity, the rule
+     * loaded LATER wins! Loading Bootstrap 5.3.8 first gives us the responsive 12-column grid,
+     * cards, and modals, and loading `root.css` -> `extras.css` afterward lets our custom
+     * WCAG-compliant color variables cleanly override Bootstrap's defaults!
      */
     ?>
-    <!-- 1. Bootstrap 5.3.8 Core CSS & Bootstrap Icons 1.11.3 (Free Public CDN) -->
+    <!-- 1. Bootstrap 5.3.8 Core CSS & Bootstrap Icons 1.11.3 (Free Public CDN — works immediately out-of-the-box) -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
 
-    <!-- 2. Font Awesome Icons (Uses custom Pro Kit if configured in settings.json, otherwise Free 6.7.2 CDN) -->
+    <!-- 2. Font Awesome Icons (Uses custom Pro Kit if configured in `data/settings.json`, otherwise Free 6.7.2 CDN) -->
     <?php if (!empty($settings['fontAwesomeKit'])): ?>
         <script src="<?php echo htmlspecialchars($settings['fontAwesomeKit']); ?>" crossorigin="anonymous"></script>
     <?php else: ?>
         <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet" crossorigin="anonymous" referrerpolicy="no-referrer">
     <?php endif; ?>
 
-    <!-- 3. Optional Web Awesome Kit (If configured in settings.json) -->
+    <!-- 3. Optional Web Awesome Web Components Kit (If configured in `data/settings.json`) -->
     <?php if (!empty($settings['webAwesomeKit'])): ?>
         <script src="<?php echo htmlspecialchars($settings['webAwesomeKit']); ?>" crossorigin="anonymous"></script>
     <?php endif; ?>
 
-    <!-- 4. Local Stardust Engine Stylesheets -->
+    <!-- 4. Local Stardust Engine 5-File Stylesheet Suite -->
     <link href="/assets/css/root.css" rel="stylesheet">
     <link href="/assets/css/safety-net.css" rel="stylesheet">
     <link href="/assets/css/header.css" rel="stylesheet">
@@ -175,29 +212,31 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
     <link href="/assets/css/extras.css" rel="stylesheet">
 
     <?php 
-    // Optional route-specific theme override from routes.json
+    // 5. Optional route-specific CSS theme stylesheet override from `data/routes/*.json`
     if (!empty($currentPageTheme) && $currentPageTheme !== 'light' && $currentPageTheme !== 'dark' && $currentPageTheme !== '/assets/css/root.css'): ?>
         <link href="<?php echo htmlspecialchars($currentPageTheme); ?>" rel="stylesheet">
     <?php endif; ?>
 
     <?php 
-    // Preload critical brand images
+    // Emit `<link rel="preload" as="image">` tags for critical brand logos collected in Step 3
     foreach ($critical_images as $imgUrl): ?>
         <?php if ($imgUrl): ?><link rel="preload" as="image" href="<?php echo htmlspecialchars($imgUrl); ?>"><?php endif; ?>
     <?php endforeach; ?>
     
-    <!-- Mobile browser theme colors -->
+    <!-- Mobile Safari / Chrome address-bar tint colors matching our Light (`#f8f9fa`) and Dark (`#0b0f19`) surfaces -->
     <meta name="theme-color" content="#f8f9fa" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0b0f19" media="(prefers-color-scheme: dark)">
 
-    <!-- Load the primary Elara SPA routing script asynchronously -->
+    <!-- Load the Elara Vanilla JS SPA Router (`defer` downloads in parallel without blocking HTML parsing, then runs right before `DOMContentLoaded`) -->
     <script src="/assets/js/elara-spa.js" defer></script>    
     
     <style>
-        /* Inject the computed brand font family */
+        /* Apply the dynamically computed `brandFont` stack from `settings.json` */
         .brand-font { font-family: <?php echo $brand_font_css; ?> !important; }
         
-        /* --- Elara Pre-Loader Overlay --- */
+        /* --- Elara Full-Screen Pre-Loader Overlay (`#page-loader`) --- */
+        /* Covers the viewport (`position: fixed; z-index: 99999`) during initial boot or slow SPA network jumps,
+         * then fades out smoothly (`opacity: 0; pointer-events: none`) once `.loader-hidden` is added. */
         #page-loader {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
             background-color: var(--bs-body-bg); color: var(--bs-body-color);
@@ -222,7 +261,9 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
             filter: invert(1) grayscale(100%); mix-blend-mode: screen;
         }
 
-        /* --- Custom Hamburger Menu Animation Styles --- */
+        /* --- Custom Animated 3-Bar Hamburger Menu Icon (Morphs into an "X" when expanded!) --- */
+        /* Notice `.navbar-toggler:focus-visible`: shows a clear 2px blue focus ring when a keyboard
+         * user presses `Tab` onto the menu button, satisfying WCAG 2.1 AA Focus Visible (2.4.7)! */
         .navbar-toggler { border: none; padding: 0.5rem; }
         .navbar-toggler:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; box-shadow: none; }
         
@@ -248,10 +289,14 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
             transition: .25s ease-in-out;
         }
 
+        /* Closed state: three parallel horizontal bars at 0px, 9px, and 18px */
         .hamburger-icon span:nth-child(1) { top: 0px; }
         .hamburger-icon span:nth-child(2) { top: 9px; }
         .hamburger-icon span:nth-child(3) { top: 18px; }
 
+        /* Open state (`aria-expanded="true"` toggled automatically by Bootstrap Collapse JS):
+         * Bar 1 & Bar 3 move to the middle (`top: 9px`) and rotate +/-135deg into an "X",
+         * while Bar 2 slides off-screen and fades out (`opacity: 0`)! */
         .navbar-toggler[aria-expanded="true"] .hamburger-icon span:nth-child(1) {
             top: 9px;
             transform: rotate(135deg);
@@ -265,7 +310,9 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
             transform: rotate(-135deg);
         }
 
-        /* --- Global Theme Image Toggling --- */
+        /* --- Dual-Image Light/Dark Logo Toggling (`.theme-img-light` / `.theme-img-dark`) --- */
+        /* Lets you supply two separate crisp SVG/PNG logos (`navbarBrandLogo` + `navbarBrandLogoDark`)
+         * and swaps visibility purely via CSS with zero JavaScript flicker! */
         .theme-img-light { display: inline-block !important; }
         .theme-img-dark { display: none !important; }
         [data-bs-theme="dark"] .theme-img-light { display: none !important; }
@@ -279,16 +326,32 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
 
     <script>
     /**
-     * Client-Side Theme Initializer (Synchronous IIFE to prevent FOUC)
+     * -------------------------------------------------------------------------------------
+     * SYNCHRONOUS CLIENT-SIDE THEME INITIALIZER (ZERO-FOUC PATTERN)
+     * -------------------------------------------------------------------------------------
+     * JAVASCRIPT 101 CONCEPT — WHY IS THIS `<script>` IN `<head>` WITHOUT `defer`?
+     *   Normally we put `defer` on scripts so HTML renders first. THIS tiny script is the one
+     *   famous exception in modern web engineering! Because it runs synchronously BEFORE `<body>`
+     *   is painted on screen, it checks `localStorage.getItem('theme')` (or OS Dark Mode via
+     *   `window.matchMedia('(prefers-color-scheme: dark)')`) and stamps `data-bs-theme="dark"`
+     *   onto `<html>` BEFORE the very first frame is drawn—preventing a blinding white flash!
+     *
+     *   Also notice `(function() { ... })();` — this is an **IIFE** (Immediately Invoked Function
+     *   Expression). Wrapping variables inside `(function(){ ... })()` keeps `isForcedByServer`,
+     *   `getPreferredTheme`, and `setTheme` strictly private so they don't pollute `window`!
      */
     (function() {
+        // Remember if PHP already forced `data-bs-theme="dark"` on `<html>` for this specific route.
         const isForcedByServer = document.documentElement.hasAttribute('data-bs-theme');
         
         const getPreferredTheme = () => {
+            // Wrap `localStorage` in `try/catch` because strict browser privacy modes (like Safari Private
+            // Browsing with all cookies blocked) can throw a `SecurityError` when touching `localStorage`.
             try {
                 const storedTheme = localStorage.getItem('theme');
                 if (storedTheme === 'light' || storedTheme === 'dark') return storedTheme;
             } catch (e) {}
+            // If the user hasn't manually clicked the Theme toggle yet, follow their OS Dark/Light setting!
             return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         };
         
@@ -298,8 +361,10 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
             }
         };
         
+        // Apply immediately before `<body>` renders!
         setTheme(getPreferredTheme());
         
+        // Listen live if the user's laptop automatically switches from Light -> Dark at sunset!
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
             try {
                 const storedTheme = localStorage.getItem('theme');
@@ -312,14 +377,15 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
     </script>
   </head>
   
+  <?php // Flexbox Sticky-Footer Shell: `d-flex flex-column min-vh-100` makes `<body>` at least 100% of the screen height so `<footer class="mt-auto">` always sits neatly at the bottom even on short pages! ?>
   <body class="d-flex flex-column min-vh-100">
     
-    <!-- Accessibility focus anchor: Skip to main content link for keyboard and screen reader users -->
+    <!-- WCAG 2.1 AA Bypass Block (2.4.1): Invisible until a keyboard user presses `Tab`, allowing them to jump straight past the navbar to `#main-content`! -->
     <a href="#main-content" class="visually-hidden-focusable p-3 m-2 bg-primary text-white rounded position-absolute start-0 top-0 z-3 text-decoration-none fw-bold shadow">
         Skip to Main Content
     </a>
     
-    <!-- Page Loading Overlay -->
+    <!-- Elara Page Loading Overlay (`aria-hidden="true"` keeps decorative loading telemetry silent on screen readers) -->
     <div id="page-loader" aria-hidden="true">
         <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;">
             <span class="visually-hidden">Loading...</span>
@@ -335,8 +401,12 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
     
     <script>
     /**
-     * Pre-Loader Orchestration Script
-     * Hooks into Elara SPA lifecycle events (`elara:navigating` and `elara:loaded`).
+     * -------------------------------------------------------------------------------------
+     * PRE-LOADER PROGRESS BAR ORCHESTRATOR
+     * -------------------------------------------------------------------------------------
+     * Listens for custom events dispatched by `assets/js/elara-spa.js`:
+     *   - `'elara:navigating'`: Reveals `#page-loader` and smoothly eases `#loader-bar` toward 95%.
+     *   - `'elara:loaded'`: Snaps `#loader-bar` to 100% and fades out `#page-loader` via `.loader-hidden`.
      */
     (function() {
         const loader = document.getElementById('page-loader');
@@ -345,6 +415,8 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
         let progress = 0;
         let progressInterval;
 
+        // Asymptotic "Zeno's Paradox" progress curve: moves briskly at first, slowing down near 95%
+        // so the bar never freezes awkwardly if a slow 3G mobile network takes an extra second.
         function startHeartbeat() {
             if (progressInterval) clearInterval(progressInterval);
             progress = 15; 
@@ -365,6 +437,7 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
             }, 40);
         }
 
+        // Complete the bar to 100% and fade out the overlay cleanly.
         function finishLoad() {
             if (progressInterval) clearInterval(progressInterval);
             if (bar) bar.style.width = '100%';
@@ -378,6 +451,7 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
             }, 150);
         }
 
+        // Triggered at the start of `navigateTo()` in `elara-spa.js`
         document.addEventListener('elara:navigating', () => {
             if (loader) {
                 loader.classList.remove('loader-hidden');
@@ -386,12 +460,16 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
             }
         });
 
+        // Triggered at the end of `navigateTo()` in `elara-spa.js`
         document.addEventListener('elara:loaded', finishLoad);
 
+        // `pageshow` with `event.persisted === true` handles Safari/Chrome's Back-Forward Cache (bfcache),
+        // ensuring the loader is hidden if the browser restores a cached page snapshot.
         window.addEventListener('pageshow', (event) => {
             if (event.persisted && loader) loader.classList.add('loader-hidden');
         });
 
+        // Hide the initial hard-load overlay as soon as the DOM is ready!
         document.addEventListener('DOMContentLoaded', () => {
             if (loader && !loader.classList.contains('loader-hidden')) {
                 startHeartbeat();
@@ -403,12 +481,14 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
     })();
     </script>
     
-    <!-- Primary Global Navigation Header -->
+    <!-- =====================================================================================
+         PRIMARY GLOBAL NAVIGATION HEADER (`<header>` — SWAPPED BY `elara-spa.js` ON NAVIGATION)
+         ===================================================================================== -->
     <header>
       <nav class="navbar navbar-expand-md sticky-top border-bottom bg-body" aria-label="Primary Navigation">
         <div class="container">
             
-            <!-- Navbar Branding Entity -->
+            <!-- Brand Link & Optional Dual Light/Dark Logo Images -->
             <a class="navbar-brand d-flex align-items-center gap-2" href="<?php echo htmlspecialchars($pageConfig['navbarBrandLink'] ?? $navbarBrandLink ?? '/'); ?>">
                 <?php 
                 $logoLight = $pageConfig['navbarBrandLogo'] ?? $settings['navbarBrandLogo'] ?? $navbarBrandLogo ?? '';
@@ -431,15 +511,19 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
                         height="30" width="30"
                         class="align-text-top <?php echo htmlspecialchars($pageConfig['navbarBrandClass'] ?? ''); ?>">
                 <?php else: ?>
+                    <?php // Default rocket icon shown out-of-the-box when no custom image logo is set in `settings.json` ?>
                     <i class="fa-solid fa-rocket text-primary" aria-hidden="true"></i>
                 <?php endif; ?>
                 
                 <span class="fw-bold text-uppercase brand-font">
-                    <?php echo strip_tags($pageConfig['navbarBrandText'] ?? $settings['siteName'] ?? 'Stardust Engine', '<span>'); ?>
+                    <?php
+                    // `strip_tags(..., '<span>')` strips any dangerous HTML tags while allowing benign `<span>` color accents in brand text.
+                    echo strip_tags($pageConfig['navbarBrandText'] ?? $settings['siteName'] ?? 'Stardust Engine', '<span>');
+                    ?>
                 </span>
             </a>
                     
-          <!-- Custom Hamburger Toggle Button for Mobile Navigation Collapse -->
+          <!-- Mobile Hamburger Toggle Button: Collapses/expands `#navbarCollapse` on screens narrower than `md` (768px) -->
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
              <div class="hamburger-icon" aria-hidden="true">
                 <span></span>
@@ -448,7 +532,7 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
             </div>
           </button>
           
-          <!-- Navbar Menu Injection -->
+          <!-- Collapsible Navigation Menu Slot: Dynamically includes `header-default.php` (or a route's custom `headerMenu`) -->
           <div class="collapse navbar-collapse" id="navbarCollapse">
             <?php 
                 if (isset($currentHeaderMenu) && file_exists($currentHeaderMenu)) {

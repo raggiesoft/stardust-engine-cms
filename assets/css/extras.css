@@ -1,34 +1,31 @@
 /**
  * ============================================================================
- * COMPONENT: extras.css
- * CONTEXT: Global Visual Effects & HUD UI System
+ * STARDUST ENGINE CMS - VISUAL EFFECTS, CARDS & HUD UTILITIES (`assets/css/extras.css`)
+ * ============================================================================
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file?
+ *   The fifth and final stylesheet in Stardust's core 5-file theme suite (`root.css`,
+ *   `safety-net.css`, `header.css`, `footer.css`, `extras.css`). While Bootstrap handles
+ *   basic columns and spacing, `extras.css` adds signature interactive polish:
+ *     1. Gradient Text & Neon Glows (`.text-glow-primary`, `.border-glow`, `.shadow-glow`)
+ *     2. Smooth Card Hover Elevation (`.hover-lift` — with motion-sensitivity safeguards!)
+ *     3. Frosted-Glass "HUD" Callout Panels (`.bg-hud-blue`, `.bg-hud-green`, etc.)
+ *     4. Data Pill Badges (`.data-pill`) and Blockquote Citation formatting
  *
- * PURPOSE:
- * Provides supplemental CSS utility classes for narrative-driven UI components.
- * This includes text glows, HUD (Heads Up Display) panel overlays, hover lifts,
- * and custom UI pills that integrate seamlessly with the Bootstrap 5 environment.
- *
- * ARCHITECTURAL ROLE:
- * Included globally via the main layout template. It acts as an extension to
- * the core Bootstrap utility classes, enabling rapid styling of narrative or
- * documentation sections without polluting the core layout stylesheets.
- *
- * KEY COMPONENTS:
- * - Glow Utilities: `.text-glow-primary`, `.border-glow`, `.shadow-glow` use
- *   CSS filters and box-shadows to simulate neon/holographic emissions.
- * - The Glass HUD System: `.bg-hud-*` classes generate frosted-glass style
- *   panels using `backdrop-filter: blur()`. Adaptive foreground colors ensure
- *   strict WCAG 2.1 AA contrast in both Light Mode and Dark Mode.
- * - Hover Lift: `.hover-lift` provides smooth micro-interaction elevation on cards.
- * - Bootstrap Backfills: Fixes omissions in Bootstrap 5's blockquote styling.
- *
- * MAINTENANCE NOTES:
- * - The `.bg-hud-*` system relies heavily on CSS variables (`--bs-info-rgb`, etc.)
- *   inherited from the active Bootstrap theme. Do not hardcode HEX colors here.
+ * Notice how ZERO hardcoded hex colors appear in the HUD or glow classes: everything
+ * uses `var(--bs-*-rgb)` from `root.css` so every effect adapts to Light and Dark Mode!
  * ============================================================================
  */
 
-/* --- Text & Box Glows --- */
+/* ----------------------------------------------------------------------------
+ * 1. GRADIENT TEXT & LUMINOUS BOX GLOWS
+ * ----------------------------------------------------------------------------
+ * How do you paint a gradient INSIDE letters in CSS?
+ *   1. `background: linear-gradient(45deg, ...)` paints a diagonal two-color gradient behind the element.
+ *   2. `background-clip: text` (plus `-webkit-background-clip: text` for Safari/WebKit) crops that
+ *      background strictly to the exact shape of the text characters!
+ *   3. `-webkit-text-fill-color: transparent` makes the solid ink transparent so the gradient shines through!
+ */
 .text-glow-primary {
     background: linear-gradient(45deg, var(--bs-primary), var(--bs-info));
     background-clip: text;
@@ -37,6 +34,8 @@
     filter: drop-shadow(0 0 2px rgba(var(--bs-primary-rgb), 0.3));
 }
 
+/* `box-shadow: <x-offset> <y-offset> <blur-radius> <color>`:
+ * Setting x and y offsets to `0` creates an even halo glow all around the card border! */
 .border-glow {
     border: 1px solid rgba(var(--bs-primary-rgb), 0.5) !important;
     box-shadow: 0 0 15px rgba(var(--bs-primary-rgb), 0.15);
@@ -46,7 +45,17 @@
     box-shadow: 0 5px 15px rgba(var(--bs-primary-rgb), 0.25);
 }
 
-/* --- Card Micro-Interactions --- */
+/* ----------------------------------------------------------------------------
+ * 2. CARD MICRO-INTERACTIONS (`.hover-lift`) & VESTIBULAR ACCESSIBILITY
+ * ----------------------------------------------------------------------------
+ * Used on the clickable demo cards on `pages/home.php` and `dynamic-directory.php`.
+ * - `transform: translateY(-4px)` lifts the card 4 pixels upward on mouse hover without
+ *   pushing neighboring cards around (GPU-accelerated!).
+ * - `cubic-bezier(0.22, 1, 0.36, 1)` is a smooth ease-out curve (starts snappy, settles gently).
+ * - ACCESSIBILITY (`@media (prefers-reduced-motion: reduce)`): Some users experience
+ *   motion sickness or vertigo from UI animations and turn on "Reduce Motion" in their
+ *   OS accessibility settings. This media query respects their setting by disabling movement!
+ */
 .hover-lift {
     transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
 }
@@ -65,7 +74,15 @@
     }
 }
 
-/* --- The Glass HUD System (Adaptive Light/Dark Mode WCAG Compliance) --- */
+/* ----------------------------------------------------------------------------
+ * 3. THE FROSTED-GLASS HUD SYSTEM (`.bg-hud-*`)
+ * ----------------------------------------------------------------------------
+ * Creates translucent tinted status panels:
+ * - `rgba(var(--bs-info-rgb), 0.12)` applies a soft 12% tint so `--bs-body-color` text
+ *   on top retains high WCAG 2.1 AA contrast in BOTH Light Mode and Dark Mode!
+ * - `backdrop-filter: blur(6px)` blurs any graphics directly behind the translucent panel
+ *   (the "glassmorphism" effect seen in modern macOS/iOS interfaces).
+ */
 .bg-hud-blue {
     background-color: rgba(var(--bs-info-rgb), 0.12);
     border: 1px solid rgba(var(--bs-info-rgb), 0.35);
@@ -94,7 +111,7 @@
     color: var(--bs-body-color) !important;
 }
 
-/* Ensure muted text inside HUDs remains readable in both modes */
+/* Keep secondary/muted text inside HUD boxes locked to our WCAG-compliant `--bs-secondary` token */
 .bg-hud-blue .text-muted, .bg-hud-green .text-muted, 
 .bg-hud-red .text-muted, .bg-hud-orange .text-muted,
 .bg-hud-blue .text-body-secondary, .bg-hud-green .text-body-secondary,
@@ -102,8 +119,13 @@
     color: var(--bs-secondary) !important; 
 }
 
-/* --- Bootstrap Utilities Backfill --- */
-/* Restores proper citation styling for quotes */
+/* ----------------------------------------------------------------------------
+ * 4. BLOCKQUOTE CITATION BACKFILL & INTERACTIVE DATA PILLS
+ * ----------------------------------------------------------------------------
+ * `::before` is a CSS "pseudo-element": it inserts decorative characters right before
+ * `.blockquote-footer` without cluttering the HTML! `\2014` is an em-dash (`—`) and
+ * `\00A0` is a non-breaking space so the dash never wraps onto a line by itself.
+ */
 .blockquote-footer {
     display: block;
     font-size: 0.875em;
@@ -116,7 +138,7 @@
     content: "\2014\00A0"; 
 }
 
-/* --- UI Component: Data Pills --- */
+/* Compact capsule tags (`border-radius: 50rem` rounds left/right ends into a pill shape) */
 .data-pill {
     display: inline-flex;
     align-items: center;

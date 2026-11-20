@@ -1,26 +1,30 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: footer-default.php
- * CONTEXT: Default Visual Footer Component
+ * STARDUST ENGINE CMS - DEFAULT VISUAL FOOTER (`includes/components/footers/footer-default.php`)
+ * ============================================================================
  *
- * PURPOSE:
- *     Serves as the generic, system-wide fallback visual footer for the
- *     Stardust Engine CMS. Rendered inside `<footer id="elara-master-footer">`
- *     by `includes/footer.php`.
- * 
- * DESIGN DECISIONS & FUTURE MAINTENANCE:
- *     - Uses a semantic `<div>` wrapper rather than a nested `<footer>` tag so
- *       it complies strictly with HTML5 and WCAG 2.1 AA landmark specifications.
- *     - Links directly to all working sample routes included in `/pages/projects/`.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file?
+ *   Included inside `<div id="visual-footer-container">` by `includes/footer.php`
+ *   whenever no custom route-level `"footer"` override is set in `data/routes/*.json`.
+ *   Renders a responsive 3-column sitemap & brand summary band right above the global
+ *   copyright/legal bar.
+ *
+ * SEMANTIC HTML5 & ACCESSIBILITY NOTE:
+ *   Notice the outer tag on Line 28 is a `<div>`, NOT `<footer>`! Why?
+ *   Because `includes/footer.php` ALREADY opened `<footer id="elara-master-footer">`.
+ *   Nesting a `<footer>` inside another `<footer>` violates HTML5 landmark rules and
+ *   causes screen readers to announce redundant "contentinfo" regions!
  * ============================================================================
  */
 ?>
 <div class="bg-body-tertiary border-top py-5">
     <div class="container">
+        <?php // Bootstrap 12-column grid (`row gy-4` adds vertical gutter spacing when columns stack vertically on phones) ?>
         <div class="row gy-4">
             
-            <!-- Column 1: Brand & Description -->
+            <!-- Column 1 (4/12 width on large desktops, 6/12 on tablets): Brand Identity & Tagline -->
             <div class="col-lg-4 col-md-6">
                 <a href="/" class="d-flex align-items-center mb-3 link-body-emphasis text-decoration-none">
                     <i class="fa-solid fa-rocket me-2 fs-4 text-primary" aria-hidden="true"></i>
@@ -34,8 +38,9 @@
                 </div>
             </div>
 
-            <!-- Column 2: Example Routing Links -->
+            <!-- Column 2: Quick Sitemap Links to All Included Sample Routes (handled smoothly by `elara-spa.js`) -->
             <div class="col-lg-4 col-md-6">
+                <?php // Heading hierarchy note: uses `<h2>` styled visually like `<h6>` (`.h6`) so document heading levels never skip from `<h1>` straight to `<h6>`! ?>
                 <h2 class="h6 fw-bold text-uppercase mb-3">Included Demo Routes</h2>
                 <ul class="nav flex-column small gap-2">
                     <li class="nav-item"><a href="/project" class="nav-link p-0 text-body-secondary">Project Overview (DRY Inheritance)</a></li>
@@ -46,7 +51,7 @@
                 </ul>
             </div>
 
-            <!-- Column 3: External Resources & Socials -->
+            <!-- Column 3: Configuration Pointers & External GitHub Link -->
             <div class="col-lg-4 col-md-12 text-lg-end">
                 <h2 class="h6 fw-bold text-uppercase mb-3">Developer Resources</h2>
                 <p class="small text-body-secondary mb-3">

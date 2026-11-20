@@ -1,56 +1,62 @@
 /**
  * ============================================================================
- * COMPONENT: header.css
- * CONTEXT: Global Navigation Layout
+ * STARDUST ENGINE CMS - GLOBAL HEADER & NAVBAR STYLES (`assets/css/header.css`)
+ * ============================================================================
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file?
+ *   Loaded globally in `includes/header.php`, this stylesheet styles the sticky top
+ *   navigation bar (`<header><nav class="navbar">...`) and its dropdown menus.
  *
- * PURPOSE:
- * Enforces dynamic theming variables on the global navigation bar, ensuring
- * seamless transitions between light and dark modes without requiring complex
- * JavaScript toggles.
- *
- * ARCHITECTURAL ROLE:
- * Included globally. It overrides Bootstrap's default hardcoded navbar colors
- * and forces them to inherit from the root CSS custom properties (`--bs-*`).
- *
- * KEY COMPONENTS:
- * - Dynamic Variable Binding: Connects nav links, dropdowns, and borders
- *   to `var(--bs-body-color)` and `var(--bs-primary)`, allowing the active
- *   theme stylesheet to cascade upward and style the header instantly.
- * - Corporate Logo Magic: A critical visual hack for legacy image assets.
- *   Uses `mix-blend-mode: multiply` to make white backgrounds transparent in
- *   light mode. In dark mode (`data-bs-theme="dark"`), it aggressively inverts
- *   the image and switches to `mix-blend-mode: screen`, ensuring black text/logos
- *   become white and visible against the dark header.
- *
- * MAINTENANCE NOTES:
- * - Do not remove the `!important` tags here; they are necessary to defeat
- *   Bootstrap's high-specificity `.navbar-light` and `.navbar-dark` classes.
+ * How does it make Light/Dark Mode effortless?
+ *   By default, Bootstrap's `.navbar` defines its own internal `--bs-navbar-*` colors.
+ *   Instead of writing JavaScript to swap `.navbar-light` and `.navbar-dark` classes
+ *   every time the theme changes, we wire every navbar element directly to our root
+ *   CSS variables (`var(--bs-body-bg)`, `var(--bs-secondary)`, `var(--bs-primary)`).
+ *   The instant `<html data-bs-theme="dark">` changes, the entire navbar repaints
+ *   smoothly via CSS alone!
  * ============================================================================
  */
 
+/* ----------------------------------------------------------------------------
+ * 1. TOP NAVBAR CONTAINER & SMOOTH THEME TRANSITION
+ * ----------------------------------------------------------------------------
+ * `header .navbar` is a "descendant selector": it only styles `.navbar` elements
+ * placed inside `<header>`, leaving any other navbars on the page untouched.
+ * `transition: background-color 0.3s ease` smoothly cross-fades the background over
+ * 0.3 seconds when the user clicks the Light/Dark Theme toggle button!
+ */
 header .navbar {
     background-color: var(--bs-body-bg) !important;
     border-bottom: 1px solid var(--bs-border-color) !important;
     transition: background-color 0.3s ease;
 }
 
+/* `var(--bs-heading-color, var(--bs-body-color))` demonstrates CSS variable fallback syntax:
+ * if `--bs-heading-color` is defined, use it; otherwise fall back to `--bs-body-color`! */
 header .navbar-brand {
     color: var(--bs-heading-color, var(--bs-body-color)) !important;
 }
 
+/* Default inactive navigation links use our WCAG-calibrated slate (`--bs-secondary`). */
 header .nav-link {
     color: var(--bs-secondary) !important;
 }
 
+/* `:hover` (mouse pointer over link) and `.active` (current page, set in `header-default.php`)
+ * highlight the link in our primary accent color (`#005bb5` in Light Mode, `#38bdf8` in Dark Mode). */
 header .nav-link:hover,
 header .nav-link.active {
     color: var(--bs-primary) !important;
 }
 
+/* Mobile hamburger button border color */
 header .navbar-toggler {
     border-color: var(--bs-border-color) !important;
 }
 
+/* ----------------------------------------------------------------------------
+ * 2. DROPDOWN MENU THEMING ("Examples & Demos" Menu)
+ * ---------------------------------------------------------------------------- */
 header .dropdown-menu {
     background-color: var(--bs-body-bg) !important;
     border-color: var(--bs-border-color) !important;
@@ -60,13 +66,23 @@ header .dropdown-item {
     color: var(--bs-body-color) !important;
 }
 
+/* Subtle surface highlight (`--bs-tertiary-bg`) + brand text color when hovering a menu item */
 header .dropdown-item:hover {
     background-color: var(--bs-tertiary-bg) !important; 
     color: var(--bs-primary) !important;
 }
 
-/* --- CORPORATE LOGO MAGIC --- */
-/* Allows JPEGs with white backgrounds to act like transparent PNGs */
+/* ----------------------------------------------------------------------------
+ * 3. AUTOMATIC SINGLE-FILE LOGO ADAPTATION (OPTIONAL `.navbar-brand-corporate-img`)
+ * ----------------------------------------------------------------------------
+ * What if you only have a black-ink logo saved as a JPEG with a solid white background
+ * (no transparent PNG/SVG yet)?
+ * - In Light Mode: `mix-blend-mode: multiply` multiplies pixel darkness, causing pure
+ *   white pixels in the JPEG to turn 100% transparent against the light navbar!
+ * - In Dark Mode: `filter: invert(1) grayscale(100%)` flips black ink -> white ink and
+ *   white background -> black background; then `mix-blend-mode: screen` makes pure black
+ *   pixels transparent so crisp white lettering floats cleanly on the dark navbar!
+ */
 .navbar-brand-corporate-img {
     mix-blend-mode: multiply; 
 }

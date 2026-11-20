@@ -1,31 +1,34 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: 500.php
- * CONTEXT: "Internal Server Error" / System Failure View
+ * STARDUST ENGINE CMS - HTTP 500 "INTERNAL SERVER ERROR" VIEW (`errors/500.php`)
+ * ============================================================================
  *
- * PURPOSE:
- * Displays a themed 500 Internal Server Error page when a fatal exception,
- * syntax error, or unhandled condition halts script execution entirely.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is an HTTP 500 Error?
+ *   While `4xx` codes (`403`, `404`) mean something was wrong with the browser's
+ *   request (wrong URL or forbidden folder), `5xx` codes (`500`–`505`) mean something
+ *   went wrong on the SERVER itself—such as an uncaught PHP exception, a missing file
+ *   dependency, or a broken configuration.
  *
- * ARCHITECTURAL ROLE:
- * Often acts as the final safety net caught by the web server (e.g. Apache
- * ErrorDocument) when PHP crashes and cannot output standard HTML.
+ * How do requests reach this file?
+ *   1. Via Nginx `error_page 500` (Standalone Mode): If a PHP script crashes fatally,
+ *      Nginx catches the `500` failure and renders this safety-net page directly.
+ *   2. Via the CMS Router: If a route explicitly maps `"view": "errors/500"`, the
+ *      router sets `http_response_code(500)` and includes this file inside `<main>`.
  *
- * KEY COMPONENTS:
- * - Standalone Check: Inspects `ROOT_PATH` to see if invoked by the web server
- *   after a crash. If true, explicitly sends the 500 HTTP header and loads the
- *   theme wrapper so the user doesn't see a raw server error.
- * - Thematic UI: Displays "System Failure // Execution Halted" alongside
- *   diagnostics instructing the administrator to check PHP error logs.
- *
- * MAINTENANCE NOTES:
- * - The code in this file must remain extremely simple and robust. If this file
- *   contains a syntax error, the web server will fall back to its default,
- *   unthemed 500 page.
+ * MAINTENANCE & SAFETY RULE:
+ *   Keep `<?php` on Line 1 (no HTML above `<?php`) and keep PHP logic in this file
+ *   minimal and rock-solid—since this file IS the crash safety net, a syntax error
+ *   here would leave Nginx no choice but to show a plain white browser error screen!
  * ============================================================================
  */
 
+// ----------------------------------------------------------------------------
+// STEP 1: DETECT STANDALONE INVOCATION & SEND HTTP 500 STATUS CODE
+// ----------------------------------------------------------------------------
+// `!defined('ROOT_PATH')` tells us the main router did not load this file; Nginx/Apache
+// invoked it directly as an error document, so we bootstrap `ROOT_PATH`, `header.php`, and `<main>`.
 $is_standalone = !defined('ROOT_PATH');
 
 if ($is_standalone) {
@@ -37,6 +40,14 @@ if ($is_standalone) {
 }
 ?>
 
+<?php
+// ----------------------------------------------------------------------------
+// STEP 2: RENDER THEMED 500 DIAGNOSTIC CARD
+// ----------------------------------------------------------------------------
+// Notice we NEVER print sensitive internal stack traces or database/server passwords to
+// public visitors (which would be a security vulnerability); instead we display a clean
+// message advising the developer to inspect the private PHP server error logs.
+?>
 <div class="container py-5 d-flex flex-column justify-content-center" style="min-height: 70vh;">
     <div class="row justify-content-center text-center">
         <div class="col-lg-8">
@@ -71,6 +82,9 @@ if ($is_standalone) {
 </div>
 
 <?php
+// ----------------------------------------------------------------------------
+// STEP 3: CLOSE STANDALONE WRAPPER IF OPENED ABOVE
+// ----------------------------------------------------------------------------
 if ($is_standalone) {
     echo '</main></div></div>';
     require_once ROOT_PATH . '/includes/footer.php';

@@ -1,30 +1,31 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: 502.php
- * CONTEXT: "Bad Gateway" / Upstream Error View
+ * STARDUST ENGINE CMS - HTTP 502 "BAD GATEWAY" ERROR VIEW (`errors/502.php`)
+ * ============================================================================
  *
- * PURPOSE:
- * Displays a themed 502 Bad Gateway error page when the web server (acting as a
- * reverse proxy) receives an invalid response from an upstream server (e.g. PHP-FPM).
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is an HTTP 502 Bad Gateway Error?
+ *   In production, two separate programs work as a team on the server:
+ *     1. Nginx (the front-door traffic cop that accepts browser connections)
+ *     2. PHP-FPM (the PHP engine that executes `.php` scripts behind the scenes)
+ *   Nginx acts as a "gateway" forwarding `.php` requests to PHP-FPM. If PHP-FPM is
+ *   restarting or drops the connection unexpectedly, Nginx receives an invalid
+ *   response and serves a `502 Bad Gateway` page (`nginx.conf.example`).
  *
- * ARCHITECTURAL ROLE:
- * Loaded dynamically by the web server (e.g. Apache ErrorDocument, Nginx proxy_pass
- * fallback) when the application layer crashes or drops the connection prematurely.
+ * How do requests reach this file?
+ *   Either standalone via web server `error_page 502` rules (`$is_standalone === true`)
+ *   or embedded inside the CMS router during diagnostics (`$is_standalone === false`).
  *
- * KEY COMPONENTS:
- * - Standalone Check: Inspects `ROOT_PATH` to see if loaded independently of the
- *   CMS router. If true, sets the 502 HTTP response code and embeds the error
- *   within the global header/footer structure.
- * - Thematic UI: Styled as a "Network Error // Upstream Proxy" to keep the
- *   narrative consistent during technical failures.
- *
- * MAINTENANCE NOTES:
- * - Ensure `$is_standalone` logic remains at the very top of the script so HTTP
- *   headers can be sent correctly without "headers already sent" warnings.
+ * CRITICAL PHP HEADER RULE:
+ *   Keep `<?php` on Line 1 with zero HTML/whitespace before it so `http_response_code(502)`
+ *   can cleanly send the HTTP status header.
  * ============================================================================
  */
 
+// ----------------------------------------------------------------------------
+// STEP 1: STANDALONE ENVIRONMENT CHECK & HTTP 502 HEADER
+// ----------------------------------------------------------------------------
 $is_standalone = !defined('ROOT_PATH');
 
 if ($is_standalone) {
@@ -36,10 +37,21 @@ if ($is_standalone) {
 }
 ?>
 
+<?php
+/*
+ * ----------------------------------------------------------------------------
+ * STEP 2: RENDER THEMED 502 UPSTREAM GATEWAY NOTICE
+ * ----------------------------------------------------------------------------
+ * Notice the "Retry Connection" button uses `href="javascript:location.reload();"`.
+ * In `assets/js/elara-spa.js`, Guard Clause 2 explicitly ignores `javascript:` URLs so the
+ * browser executes a genuine full-page refresh to test if the upstream gateway recovered!
+ */
+?>
 <div class="container py-5 d-flex flex-column justify-content-center" style="min-height: 70vh;">
     <div class="row justify-content-center text-center">
         <div class="col-lg-8">
             
+            <?php /* Network icon illustrating upstream connection state; hidden from screen readers via `aria-hidden="true"`. */ ?>
             <div class="mb-4">
                 <i class="fa-solid fa-network-wired fa-5x text-warning opacity-75" aria-hidden="true"></i>
             </div>
@@ -70,6 +82,9 @@ if ($is_standalone) {
 </div>
 
 <?php
+// ----------------------------------------------------------------------------
+// STEP 3: CLOSE STANDALONE WRAPPER IF OPENED ABOVE
+// ----------------------------------------------------------------------------
 if ($is_standalone) {
     echo '</main></div></div>';
     require_once ROOT_PATH . '/includes/footer.php';

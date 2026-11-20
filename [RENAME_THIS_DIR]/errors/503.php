@@ -1,31 +1,31 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: 503.php
- * CONTEXT: "Service Unavailable" / Maintenance View
+ * STARDUST ENGINE CMS - HTTP 503 "SERVICE UNAVAILABLE" VIEW (`errors/503.php`)
+ * ============================================================================
  *
- * PURPOSE:
- * Displays a themed 503 Service Unavailable error page during scheduled downtime,
- * system upgrades, or when the server is temporarily overloaded and cannot
- * process the request.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is an HTTP 503 Service Unavailable Error?
+ *   A `503` status code means the server isn't broken—it is simply temporarily offline
+ *   for scheduled maintenance, upgrades, or brief traffic overload.
+ *   WHY THE `503` CODE MATTERS FOR SEO: If you put up a "Be Right Back" page with a
+ *   normal `200 OK` code, Google might overwrite your real homepage description in search
+ *   results with "System Maintenance"! Sending `http_response_code(503)` tells search
+ *   engines: "Keep our normal search rankings and check back in a few minutes."
  *
- * ARCHITECTURAL ROLE:
- * Typically loaded by Apache ErrorDocument directives when the backend is offline,
- * or explicitly routed when the CMS enters a maintenance state.
+ * How do requests reach this file?
+ *   Invoked either standalone by web server `error_page 503` rules (`$is_standalone === true`)
+ *   or routed explicitly through the CMS router during maintenance windows.
  *
- * KEY COMPONENTS:
- * - Standalone Check: Validates `ROOT_PATH` existence. If absent, it assumes
- *   direct invocation via web server error rules, sets the 503 HTTP response
- *   code, and injects the global site wrapper.
- * - Thematic UI: Employs an "Engineering Log // Scheduled Downtime" motif to
- *   keep the visitor engaged within the narrative despite the outage.
- *
- * MAINTENANCE NOTES:
- * - Always emit the proper 503 HTTP code to prevent search engines from
- *   indexing the maintenance page as valid content.
+ * CRITICAL PHP HEADER RULE:
+ *   `<?php` must remain on Line 1 with zero HTML/whitespace above it so `http_response_code(503)`
+ *   can send headers cleanly.
  * ============================================================================
  */
 
+// ----------------------------------------------------------------------------
+// STEP 1: STANDALONE ENVIRONMENT CHECK & HTTP 503 STATUS HEADER
+// ----------------------------------------------------------------------------
 $is_standalone = !defined('ROOT_PATH');
 
 if ($is_standalone) {
@@ -37,6 +37,13 @@ if ($is_standalone) {
 }
 ?>
 
+<?php
+// ----------------------------------------------------------------------------
+// STEP 2: RENDER THEMED "SYSTEM MAINTENANCE" CARD
+// ----------------------------------------------------------------------------
+// Uses Bootstrap's `text-info` / `border-info` cyan tokens (calibrated in `root.css` for
+// >= 4.5:1 WCAG AA contrast) to visually distinguish planned maintenance from red `500` crashes.
+?>
 <div class="container py-5 d-flex flex-column justify-content-center" style="min-height: 70vh;">
     <div class="row justify-content-center text-center">
         <div class="col-lg-8">
@@ -60,6 +67,7 @@ if ($is_standalone) {
                 </div>
             </div>
             
+            <?php // `javascript:location.reload()` triggers a genuine browser refresh (bypassing SPA interception). ?>
             <div class="d-flex justify-content-center gap-3 flex-wrap">
                 <a href="javascript:location.reload();" class="btn btn-outline-secondary rounded-pill px-4">
                     <i class="fa-solid fa-rotate-right me-2" aria-hidden="true"></i>Refresh Page
@@ -71,6 +79,9 @@ if ($is_standalone) {
 </div>
 
 <?php
+// ----------------------------------------------------------------------------
+// STEP 3: CLOSE STANDALONE WRAPPER IF OPENED ABOVE
+// ----------------------------------------------------------------------------
 if ($is_standalone) {
     echo '</main></div></div>';
     require_once ROOT_PATH . '/includes/footer.php';

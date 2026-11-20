@@ -1,13 +1,21 @@
 <?php
 /**
  * ============================================================================
- * STARDUST ENGINE CMS - DECOUPLED ROUTING DEMO
+ * STARDUST ENGINE CMS - DECOUPLED VIEW MAPPING DEMO (`pages/projects/literally-any-name.php`)
  * ============================================================================
  * 
- * ARCHITECTURE OVERVIEW:
- * This view serves strictly as a demonstrative tool to explain the CMS's 
- * decoupled routing architecture. It proves that the physical file name 
- * (`literally-any-name.php`) has no forced correlation to the public-facing URL.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * Why is this file humorously named `literally-any-name.php` while its URL is `/project/secret-page`?
+ *   In beginner PHP tutorials without a router, URLs are glued 1-to-1 to filenames:
+ *   if your boss asks you to rename a URL from `/pricing-v2` to `/plans`, you have to
+ *   rename physical `.php` files and risk breaking `include` paths everywhere!
+ *
+ *   In Stardust Engine CMS, `data/routes/routes.json` acts like a switchboard:
+ *     `"/project/secret-page": { "view": "pages/projects/literally-any-name", ... }`
+ *   When a browser asks for `/project/secret-page`, `[RENAME_THIS_ROUTER].php` looks up
+ *   that key in `$masterRoutes`, appends `.php` to `"view"` (NOTE: never write `.php` inside
+ *   `"view"` in `routes.json`, or the router would look for `.php.php`!), and renders THIS file!
+ *   You can redesign public marketing URLs anytime in `routes.json` without renaming a single PHP file.
  * ============================================================================
  */
 ?>
@@ -23,7 +31,7 @@
       </ol>
     </nav>
 
-    <!-- Header Section -->
+    <!-- Page Heading -->
     <div class="row mb-5">
         <div class="col-12">
             <h1 class="display-5 fw-bold text-body-emphasis mb-3">Decoupled Route Architecture</h1>
@@ -33,7 +41,7 @@
         </div>
     </div>
 
-    <!-- Educational Grid Section -->
+    <!-- Two-Column Side-by-Side Comparison: Public URL vs. Internal View Path -->
     <div class="row g-4">
         <div class="col-md-6">
             <div class="card h-100 border-secondary-subtle shadow-sm bg-body-tertiary">
@@ -68,7 +76,7 @@
         </div>
     </div>
 
-    <!-- Code Snippet Display Section -->
+    <!-- Live Reference Code Block (`<pre><code>` preserves exact JSON indentation & line breaks) -->
     <div class="row mt-5">
         <div class="col-12">
             <div class="card shadow-sm border-secondary-subtle">

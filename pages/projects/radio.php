@@ -1,26 +1,41 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: radio.php
- * CONTEXT: Global Radio / Multi-Source Broadcast Console & Parsedown Showcase
+ * STARDUST ENGINE CMS - GLOBAL RADIO AGGREGATOR (`pages/projects/radio.php`)
+ * ============================================================================
  *
- * PURPOSE:
- * Acts as an automated DJ by aggregating flat-file JSON tracklists from multiple
- * catalogs, deduplicating tracks via ISRC codes, and applying a smart shuffle
- * algorithm to generate a continuous broadcast queue.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file?
+ *   Mapped to `/project/radio` in `data/routes/routes.json`, this page acts like an
+ *   automated 24/7 radio station DJ built purely with PHP arrays and flat JSON files!
  *
- * OUT-OF-THE-BOX LOCAL FALLBACK:
- * If no external CDN catalog is configured in `data/settings.json`, this page
- * automatically seeds the broadcast queue from the local `/assets/json/sample-album`
- * payload so developers can test the radio console immediately after cloning.
+ * What real-world data algorithms does this file teach step by step?
+ *   1. Multi-Catalog JSON Aggregation: Loops across a roster of artist/podcast catalogs
+ *      (or falls back automatically to `/assets/json/sample-album` on a local clone!).
+ *   2. ISRC Deduplication (`$seen_isrcs`): If the same hit song appears on BOTH a band's
+ *      1989 studio album AND their 1999 "Greatest Hits" compilation, both share the same
+ *      12-character ISRC code—so our radio station filters out the duplicate automatically!
+ *   3. Block-Aware "Smart Shuffle" (`$shuffle_blocks`): Normal `shuffle()` scrambles individual
+ *      songs randomly, which ruins narrative concept albums or multi-part rock operas marked
+ *      `"isSequential": true`! Instead, we group sequential albums into a multi-track sub-array
+ *      `[track1, track2, ...]` and regular songs into 1-track sub-arrays `[track]`, shuffle the
+ *      OUTER `$shuffle_blocks` array, and flatten it back into `$master_playlist`—keeping concept
+ *      albums in exact story order inside a freshly shuffled broadcast!
+ *   4. Time String Parsing & Modulo Math: Converts `"MM:SS"` / `"HH:MM:SS"` strings into total
+ *      seconds, then uses integer division and `%` remainder math to display `"X Days, Y Hours, Z Minutes"`.
+ *   5. Persistent Player Handoff: Sends `$master_playlist` to `stardust-player.js` via
+ *      `CustomEvent('stardust:playlist-update')`!
  * ============================================================================
  */
 
 $pageTitle = "Global Radio Console | Stardust Engine CMS";
 
-// 1. CONFIGURATION
+// ----------------------------------------------------------------------------
+// STEP 1: INITIALIZE AGGREGATOR ACCUMULATORS
+// ----------------------------------------------------------------------------
 $cdn_root = !empty($cdnBaseUrl) ? rtrim($cdnBaseUrl, '/') : ''; 
 
+// List of catalog folder slugs to scan when `$cdnBaseUrl` points to a multi-artist CDN bucket
 $station_roster = [
     'artist-one', 
     'artist-two',
@@ -28,10 +43,12 @@ $station_roster = [
 ];
 
 $master_playlist = []; 
-$seen_isrcs = []; 
-$shuffle_blocks = []; 
+$seen_isrcs = [];     // Tracks every ISRC code we've already added so duplicates get skipped!
+$shuffle_blocks = []; // Array of arrays (`[[trackA], [seq1, seq2, seq3], [trackB]]`) for Smart Shuffle!
 
-// 2. REMOTE CDN AGGREGATOR LOGIC (Runs when $cdnBaseUrl is configured)
+// ----------------------------------------------------------------------------
+// STEP 2: MULTI-CATALOG REMOTE CDN SCANNER (RUNS WHEN `$cdnBaseUrl` IS CONFIGURED)
+// ----------------------------------------------------------------------------
 if (!empty($cdn_root)) {
     foreach ($station_roster as $catalog_slug) {
         $albums_json_url = "{$cdn_root}/catalog/{$catalog_slug}/albums.json";
@@ -43,6 +60,7 @@ if (!empty($cdn_root)) {
                 foreach ($master_data as $era) {
                     if (!empty($era['albums'])) {
                         foreach ($era['albums'] as $album) {
+                            // Skip unreleased / shelved catalog entries (`continue` jumps to the next loop item)
                             if (isset($album['status']) && $album['status'] === 'CANCELED') continue;
 
                             $album_folder = $album['folder'] ?? basename($album['url']);
@@ -58,6 +76,7 @@ if (!empty($cdn_root)) {
                                 
                                 $artist_name = $meta_data['byArtist']['name'] ?? 'Unknown Artist';
                                 $album_title = $meta_data['name'] ?? 'Unknown Release';
+                                // If `"isSequential": true` is set on `album.json`, keep all tracks of this album glued together!
                                 $is_sequential = isset($meta_data['isSequential']) && $meta_data['isSequential'] === true;
                                 $sequential_chunk = [];
 
@@ -65,6 +84,9 @@ if (!empty($cdn_root)) {
                                     $fn = $track['fileName'] ?? ($track['filename'] ?? null);
                                     if (!$fn) continue;
 
+                                    // --- ISRC DEDUPLICATION ALGORITHM ---
+                                    // Check if `$isrc` is already inside `$seen_isrcs` (`true` = strict string match).
+                                    // If seen before, `continue` skips the duplicate; otherwise record it in `$seen_isrcs`!
                                     $isrc = $track['isrc'] ?? '';
                                     if (!empty($isrc)) {
                                         if (in_array($isrc, $seen_isrcs, true)) continue; 
@@ -83,8 +105,10 @@ if (!empty($cdn_root)) {
                                     ];
 
                                     if ($is_sequential) {
+                                        // Collect sequential album tracks into one ordered group
                                         $sequential_chunk[] = $track_payload;
                                     } else {
+                                        // Wrap standalone songs in a 1-item array `[ $track_payload ]`
                                         $shuffle_blocks[] = [$track_payload];
                                     }
                                 }
@@ -101,7 +125,12 @@ if (!empty($cdn_root)) {
     }
 }
 
-// 3. LOCAL SAMPLE FALLBACK (Ensures out-of-the-box functionality without a remote CDN)
+// ----------------------------------------------------------------------------
+// STEP 3: ZERO-CONFIG LOCAL FALLBACK (`/assets/json/sample-album`)
+// ----------------------------------------------------------------------------
+// When a student or developer runs `php -S localhost:8000 router.php` right after cloning,
+// `$cdnBaseUrl` is `""`, so `$shuffle_blocks` is empty. Here we automatically seed the radio
+// station from `/assets/json/sample-album` so the Live Radio Console works immediately!
 if (empty($shuffle_blocks) && defined('ROOT_PATH')) {
     $sample_dir = ROOT_PATH . '/assets/json/sample-album';
     if (file_exists($sample_dir . '/tracks.json') && file_exists($sample_dir . '/album.json')) {
@@ -126,9 +155,14 @@ if (empty($shuffle_blocks) && defined('ROOT_PATH')) {
     }
 }
 
-// 4. THE SMART SHUFFLE
+// ----------------------------------------------------------------------------
+// STEP 4: EXECUTE SMART SHUFFLE & FLATTEN INTO `$master_playlist`
+// ----------------------------------------------------------------------------
+// PHP's built-in `shuffle(&$array)` randomizes the order of `$shuffle_blocks` in-place
+// on every page request—try clicking `/project/radio` twice to watch the queue order change!
 shuffle($shuffle_blocks);
 
+// Flatten the 2D `$shuffle_blocks` array back into a flat 1D `$master_playlist` array (`0, 1, 2...`).
 $master_playlist = [];
 foreach ($shuffle_blocks as $block) {
     foreach ($block as $track) {
@@ -136,7 +170,11 @@ foreach ($shuffle_blocks as $block) {
     }
 }
 
-// --- CALCULATE TOTAL BROADCAST DURATION ---
+// ----------------------------------------------------------------------------
+// STEP 5: CALCULATE TOTAL BROADCAST DURATION (`MM:SS` / `HH:MM:SS` -> DAYS/HOURS/MINS)
+// ----------------------------------------------------------------------------
+// `explode(':', $track['duration'])` splits `"04:12"` on `':'` into `['04', '12']` (just like `.split(':')` in JS!).
+// `(int)` casts string `"04"` into integer `4` so we can multiply minutes * 60 + seconds.
 $total_seconds = 0;
 foreach ($master_playlist as $track) {
     if (!empty($track['duration'])) {
@@ -149,6 +187,7 @@ foreach ($master_playlist as $track) {
     }
 }
 
+// Modulo `%` remainder math converts raw seconds into Days (`86,400s`), Hours (`3,600s`), and Minutes (`60s`)!
 $d = floor($total_seconds / 86400);
 $h = floor(($total_seconds % 86400) / 3600);
 $m = floor(($total_seconds % 3600) / 60);
@@ -163,6 +202,7 @@ $context_string = "Smart-shuffled flat-file broadcast queue ready.";
 ?>
 
 <div class="container py-4">
+    <!-- Semantic Breadcrumbs -->
     <nav aria-label="breadcrumb" class="mb-4">
       <ol class="breadcrumb">
         <li class="breadcrumb-item"><a href="/" class="text-decoration-none">Home</a></li>
@@ -171,6 +211,7 @@ $context_string = "Smart-shuffled flat-file broadcast queue ready.";
       </ol>
     </nav>
 
+    <!-- Scoped Dark-Mode Broadcast Hero Card (`data-bs-theme="dark"` keeps this console island dark even in Light Mode!) -->
     <div class="p-4 p-md-5 text-center rounded-4 border border-secondary-subtle mb-5" 
          data-bs-theme="dark"
          style="background: linear-gradient(135deg, #0b0f19 0%, #1e1b4b 100%); color: #f8fafc;">
@@ -189,6 +230,7 @@ $context_string = "Smart-shuffled flat-file broadcast queue ready.";
             </div>
         </div>
         
+        <?php // Clicking START BROADCAST triggers `.btn-play-index` (`data-index="0"`) caught by `stardust-player.js`! ?>
         <div class="mt-4">
             <button type="button" class="btn btn-lg btn-warning fw-bold rounded-pill px-5 shadow-sm btn-play-index" data-index="0">
                 <i class="fa-solid fa-play me-2" aria-hidden="true"></i>START BROADCAST
@@ -196,6 +238,7 @@ $context_string = "Smart-shuffled flat-file broadcast queue ready.";
         </div>
     </div>
     
+    <!-- Scrollable Broadcast Queue Card -->
     <div class="row justify-content-center">
         <div class="col-12">
             <div class="card bg-body-tertiary border-secondary-subtle shadow-sm">
@@ -207,11 +250,13 @@ $context_string = "Smart-shuffled flat-file broadcast queue ready.";
                 <div class="card-body p-0" style="max-height: 700px; overflow-y: auto;">
                     <div class="list-group list-group-flush bg-transparent">
                         <?php foreach ($master_playlist as $index => $track): ?>
+                            <?php // Each queue row is a real `<button type="button">` so keyboard users can `Tab` and press `Enter`/`Space` to play any song! ?>
                             <button type="button" 
                                     class="list-group-item list-group-item-action bg-transparent border-secondary-subtle track-row d-flex align-items-center p-3 btn-play-index"
                                     id="track-row-<?php echo (int)$index; ?>"
                                     data-index="<?php echo (int)$index; ?>">
                                 
+                                <?php // `str_pad(..., 2, '0', STR_PAD_LEFT)` formats `1` as `"01"`, `2` as `"02"`, etc. (just like JS `.padStart(2, '0')`!) ?>
                                 <div class="me-3 text-body-secondary font-monospace fw-bold" style="width: 30px;">
                                     <?php echo str_pad((string)($index + 1), 2, '0', STR_PAD_LEFT); ?>
                                 </div>
@@ -232,6 +277,7 @@ $context_string = "Smart-shuffled flat-file broadcast queue ready.";
                                     <?php endif; ?>
                                 </div>
 
+                                <?php // `.play-indicator` swaps from `fa-circle-play` -> `fa-volume-high` / `fa-circle-pause` inside `stardust-player.js`'s `updateTracklistUI()`! ?>
                                 <div class="ms-4 ps-3 border-start border-secondary-subtle">
                                     <i class="play-indicator fa-solid fa-circle-play fs-3 text-secondary opacity-50" aria-hidden="true"></i>
                                 </div>
@@ -244,6 +290,7 @@ $context_string = "Smart-shuffled flat-file broadcast queue ready.";
     </div>
 </div>
 
+<?php // Page-scoped CSS: `@keyframes blinker` pulses the red LIVE dot, automatically disabled when OS `prefers-reduced-motion: reduce` is active! ?>
 <style>
     .blink-me {
         animation: blinker 1.5s linear infinite;
@@ -260,6 +307,12 @@ $context_string = "Smart-shuffled flat-file broadcast queue ready.";
     }
 </style>
 
+<?php
+// Hand off the freshly shuffled `$master_playlist` array from PHP to `stardust-player.js`!
+// A tiny 50ms `setTimeout` ensures that on an initial hard load of `/project/radio` (where this
+// `<script>` inside `<main>` parses BEFORE `footer.php` loads `stardust-player.js`), the event
+// dispatches right AFTER `stardust-player.js` has registered its `'stardust:playlist-update'` listener!
+?>
 <script>
     (function() {
         const queue = <?php echo json_encode($master_playlist, JSON_UNESCAPED_SLASHES); ?>;

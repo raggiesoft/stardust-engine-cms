@@ -1,59 +1,81 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: _tracklist-downloader.php
- * VERSION: 11.0 (Open-Source CMS Edition — Local & CDN Hybrid Resolution)
+ * STARDUST ENGINE CMS - ALBUM TRACKLIST & JSON-LD ENGINE (`_tracklist-downloader.php`)
+ * ============================================================================
  *
- * PURPOSE:
- * Generates the interactive tracklist interface for albums, handles streaming
- * link routing, manages Schema.org metadata integration, and dispatches the
- * tracklist payload to `stardust-player.js` via the `stardust:playlist-update` event.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file? (And why does its filename start with an underscore `_`?)
+ *   In web development, prefixing a template file with `_` (a "partial" convention)
+ *   signals that it is a reusable building block meant to be `include`d inside a parent
+ *   page (like `pages/projects/album-releases.php`), never visited as a standalone URL!
  *
- * ARCHITECTURAL ROLE:
- * Resolves `tracks.json` and `album.json` from the local filesystem first
- * (`ROOT_PATH . $album_path_web`) so cloned repositories work out-of-the-box
- * with zero external CDN dependencies, and seamlessly falls back to `$cdnBaseUrl`
- * when configured for production edge storage.
- *
- * LICENSE:
- * Released under the MIT License.
+ * How does data flow through this component?
+ *   1. Input from Parent Page: Expects `$album_path_web` (for example, `'/assets/json/sample-album'`)
+ *      to be defined right before `include ROOT_PATH . '/includes/components/_tracklist-downloader.php';`.
+ *   2. Hybrid Local-First / CDN-Fallback File Loading:
+ *      Checks if `tracks.json` and `album.json` exist locally on disk (`ROOT_PATH . $album_path_web`)
+ *      so developers who clone the repo get a 100% working album demo immediately—and if not found
+ *      locally, fetches them over HTTP from `$cdnBaseUrl`!
+ *   3. Server-Side HTML + JSON-LD Rendering:
+ *      - Injects `album.json` straight into `<script type="application/ld+json">` so Google knows
+ *        the album's release date, artist, and Schema.org `MusicAlbum` metadata.
+ *      - Loops over every track in `tracks.json` (grouping multi-disc albums and multi-part suites)
+ *        and prints accessible `.track-row` items with **Play** and **Lyrics** buttons.
+ *   4. Client-Side Playlist Handoff:
+ *      At the very bottom, `json_encode($js_playlist)` passes the track array from PHP on the
+ *      server into a browser `CustomEvent('stardust:playlist-update')` received by `stardust-player.js`!
  * ============================================================================
  */
 
+// Feature flags for optional digital download vault integration
 $vault_active = false; 
 $vault_under_construction = true;
 
-// Resolve local filesystem path first, then fallback to $cdnBaseUrl if configured
+// ----------------------------------------------------------------------------
+// STEP 1: RESOLVE `tracks.json` & `album.json` (LOCAL DISK FIRST -> REMOTE CDN FALLBACK)
+// ----------------------------------------------------------------------------
 $local_album_dir = defined('ROOT_PATH') ? ROOT_PATH . $album_path_web : '';
 $cdn_root = !empty($cdnBaseUrl) ? rtrim($cdnBaseUrl, '/') : '';
 $base_web_path = $cdn_root . $album_path_web;
 
 if ($local_album_dir && file_exists($local_album_dir . '/tracks.json') && file_exists($local_album_dir . '/album.json')) {
+    // Fast local disk read (`0ms` network latency—used by `/assets/json/sample-album` out of the box!)
     $tracks_json_content = file_get_contents($local_album_dir . '/tracks.json');
     $album_json_content = file_get_contents($local_album_dir . '/album.json');
     $base_web_path = $album_path_web;
 } else {
+    // Production CDN HTTP fallback (`@` suppresses raw PHP connection warnings so we can render a clean Bootstrap alert below if offline)
     $tracks_json_url = $base_web_path . '/tracks.json?v=' . time();
     $album_json_url = $base_web_path . '/album.json?v=' . time();
     $tracks_json_content = @file_get_contents($tracks_json_url);
     $album_json_content = @file_get_contents($album_json_url);
 }
 
+// Graceful error UI: if neither disk nor CDN had the JSON files, render a friendly warning box and `return` early from this partial!
 if ($tracks_json_content === false || $album_json_content === false) {
     echo '<div class="alert alert-warning border-warning"><i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i><strong>Tracklist Notice:</strong> Tracklist metadata (<code>tracks.json</code> / <code>album.json</code>) was not found at <code>' . htmlspecialchars($album_path_web) . '</code>.</div>';
     return;
 }
 
+// Parse both JSON strings into PHP associative arrays (`true` = associative array `['key' => 'val']`).
 $tracks_data = json_decode($tracks_json_content, true);
 $album_data = json_decode($album_json_content, true);
 $raw_tracks = $tracks_data['tracks'] ?? [];
 
+// ----------------------------------------------------------------------------
+// STEP 2: URL-SAFE SLUG HELPERS (GUARDED WITH `function_exists`)
+// ----------------------------------------------------------------------------
+// WHY `if (!function_exists(...))`?
+// If an artist page ever includes `_tracklist-downloader.php` TWICE on the same page (e.g., showing
+// two EPs back-to-back), re-declaring the same PHP function name without `function_exists()` would
+// throw a fatal "Cannot redeclare function" error!
 if (!function_exists('get_web_safe_title')) {
     function get_web_safe_title($title) {
         $title = strtolower($title);
-        $title = preg_replace('/[^\w\s-]/', '', $title);
-        $title = preg_replace('/[\s_]+/', '-', $title);
-        return preg_replace('/-+/', '-', $title);
+        $title = preg_replace('/[^\w\s-]/', '', $title); // Strip punctuation
+        $title = preg_replace('/[\s_]+/', '-', $title);  // Turn spaces/underscores into hyphens
+        return preg_replace('/-+/', '-', $title);        // Collapse multiple hyphens into one
     }
 }
 
@@ -64,7 +86,10 @@ if (!function_exists('get_archive_name')) {
     }
 }
 
-// --- TIMELINE & RELEASE METADATA (SCHEMA.ORG INTEGRATION) ---
+// ----------------------------------------------------------------------------
+// STEP 3: EXTRACT SCHEMA.ORG ALBUM METADATA & HUMAN-READABLE LABELS
+// ----------------------------------------------------------------------------
+// `substr($narrative_date, 0, 4)` slices the first 4 characters (`"2026"`) out of `"2026-01-01"`.
 $narrative_date = !empty($album_data['temporalCoverage']) ? $album_data['temporalCoverage'] : '1989-01-01';
 $real_release_date = !empty($album_data['datePublished']) ? $album_data['datePublished'] : 'TBA';
 
@@ -72,6 +97,8 @@ $narrative_year = substr($narrative_date, 0, 4);
 $album_name = $album_data['name'] ?? 'Sample Album';
 $archive_base_name = get_archive_name($album_name, $narrative_year);
 
+// In Schema.org JSON-LD, types often look like `"https://schema.org/AlbumRelease"`.
+// `basename()` strips the URL prefix down to `"AlbumRelease"`, which we map to `"Full Length"`!
 $raw_release_type = isset($album_data['albumReleaseType']) ? basename($album_data['albumReleaseType']) : 'AlbumRelease';
 $raw_production_type = isset($album_data['albumProductionType']) ? basename($album_data['albumProductionType']) : 'StudioAlbum';
 $album_upc = !empty($album_data['gtin12']) ? $album_data['gtin12'] : (!empty($album_data['identifier']) ? $album_data['identifier'] : null);
@@ -95,7 +122,9 @@ $production_map = [
 $friendly_release = $release_map[$raw_release_type] ?? 'Full Length';
 $friendly_production = $production_map[$raw_production_type] ?? 'Studio Album';
 
-// --- DSP STREAMING IDS & STORE LINKS ---
+// ----------------------------------------------------------------------------
+// STEP 4: OPTIONAL ARTIST CATALOG LOOKUP (`albums.json`) FOR DSP STREAMING IDS
+// ----------------------------------------------------------------------------
 $stream_spotify_id = '';
 $stream_apple_id   = '';
 $stream_amazon_id  = '';
@@ -133,6 +162,7 @@ if ($albums_master_content !== false) {
                         $store_audiophile_url = $master_album['storeAudiophileUrl'] ?? '';
                         $dsp_exempt = $master_album['dspExempt'] ?? false;
                         $dsp_notice = $master_album['dspNotice'] ?? 'This release is intentionally withheld from commercial streaming platforms.';
+                        // PHP TIP: `break 2;` exits BOTH nested `foreach` loops (`$era['albums']` AND `$master_data`) as soon as we find our match!
                         break 2;
                     }
                 }
@@ -141,20 +171,24 @@ if ($albums_master_content !== false) {
     }
 }
 
-// Resolve artwork path (supports SVG or JPG)
+// Resolve cover artwork path (supports lightweight vector `.svg` in local demos or `.jpg` on CDN)
 if ($local_album_dir && file_exists($local_album_dir . '/album-art.svg')) {
     $album_art_url = $base_web_path . '/album-art.svg';
 } else {
     $album_art_url = $base_web_path . '/album-art.jpg';
 }
 
+// Accumulator array that we will serialize into JavaScript (`window.STARDUST_PLAYLIST`) at the bottom!
 $js_playlist = []; 
 ?>
+<?php // Embed the Schema.org `MusicAlbum` JSON-LD payload directly for search engine rich results ?>
 <script type="application/ld+json">
     <?php echo $album_json_content; ?>
 </script>
 
-<!-- Album Metadata Summary Card -->
+<!-- ==========================================================================
+     STEP 5: RENDER ALBUM METADATA SUMMARY CARD
+     ========================================================================== -->
 <div class="card bg-body-tertiary border-secondary-subtle mb-4 shadow-sm">
     <div class="card-body p-3 p-md-4">
         
@@ -202,8 +236,13 @@ $js_playlist = [];
     <i class="fa-solid fa-list-ul me-2 text-primary" aria-hidden="true"></i>Tracklist &amp; Markdown Lyrics
 </h2>
 
+<!-- ==========================================================================
+     STEP 6: LOOP THROUGH `$raw_tracks` TO BUILD TRACK ROWS & `$js_playlist`
+     ========================================================================== -->
 <div class="tracklist-wrapper mb-5">
     <?php 
+    // State trackers so multi-disc box sets (`Disc 1`, `Disc 2`) and multi-track musical suites
+    // automatically insert section headers whenever `$disc` or `$suite_name` changes!
     $current_disc = null;
     $current_suite = null;
     $is_list_open = false;
@@ -214,7 +253,7 @@ $js_playlist = [];
         $suite_name = $track['suiteName'] ?? '';
         $isrc_code = $track['isrc'] ?? '';
 
-        // Disc Header Logic
+        // --- A. Multi-Disc Boundary Header ---
         if ($disc !== $current_disc) {
             if ($is_list_open) {
                 echo '</div>';
@@ -232,7 +271,7 @@ $js_playlist = [];
             $is_list_open = true;
         }
 
-        // Suite Header Logic
+        // --- B. Optional Multi-Part Suite Sub-Header ---
         if (!empty($suite_name) && $suite_name !== $current_suite) {
             $current_suite = $suite_name;
             echo '<div class="list-group-item bg-body-tertiary border-start border-3 border-primary py-2 mt-2 mb-1">';
@@ -242,7 +281,7 @@ $js_playlist = [];
             $current_suite = null;
         }
 
-        // Track Row Generation
+        // --- C. Compute Web Paths for Audio Playback & `.md` Lyrics ---
         $base_name = $track['fileName'];
         $lyrics_url = $base_web_path . '/lyrics/' . $base_name . '.md';
         $dl_web_mp3 = $base_web_path . '/web-mp3/' . $base_name . '.mp3';
@@ -265,6 +304,7 @@ $js_playlist = [];
         $duration = $track['duration'] ?? '';
         $artist_name = $album_data['byArtist']['name'] ?? 'Sample Artist';
         
+        // Push this track's metadata into `$js_playlist` (matching the exact object shape expected by `stardust-player.js`!)
         $js_playlist[] = [
             'title' => $track['title'],
             'artist' => $artist_name,
@@ -281,6 +321,7 @@ $js_playlist = [];
         $indent_class = !empty($current_suite) ? "ms-3 border-start-0 ps-3" : "";
         ?>
         
+        <?php // Individual Track Row: `id="track-row-0"` lets `stardust-player.js` highlight the currently playing song! ?>
         <div class="list-group-item bg-transparent border-secondary-subtle py-3 track-row <?php echo $indent_class; ?>" id="track-row-<?php echo (int)$index; ?>" data-isrc="<?php echo htmlspecialchars($isrc_code); ?>">
             <div class="row align-items-center">
                 <div class="col-md-7 mb-2 mb-md-0">
@@ -296,6 +337,8 @@ $js_playlist = [];
                             <?php endif; ?>
 
                             <?php 
+                            // Optional Lore / Catalog Tier Badge (`Chart Smash`, `Fan Anthem`, `Deep Cut`)
+                            // Notice `tabindex="0"` + `aria-label="..."`: makes tooltip lore notes accessible to keyboard & screen-reader users too!
                             if ($legacy_tier): 
                                 $badge_class = 'bg-secondary-subtle text-secondary-emphasis'; 
                                 if ($legacy_tier === 'Chart Smash') $badge_class = 'bg-success-subtle text-success-emphasis';
@@ -316,6 +359,7 @@ $js_playlist = [];
                     </div>
                 </div>
 
+                <?php // Action Buttons: `.btn-play-index` and `.btn-view-lyrics` are caught by delegated click listeners in `stardust-player.js`! ?>
                 <div class="col-md-5 text-md-end mt-2 mt-md-0">
                     <div class="btn-group" role="group" aria-label="Controls for <?php echo htmlspecialchars($track['title']); ?>">
                         <button type="button" class="btn btn-sm btn-primary btn-play-index px-3" data-index="<?php echo (int)$index; ?>">
@@ -333,6 +377,18 @@ $js_playlist = [];
     <?php if ($is_list_open) echo '</div>'; ?>
 </div>
 
+<?php
+// ============================================================================
+// STEP 7: SERVER-TO-CLIENT PLAYLIST BRIDGE (`stardust:playlist-update`)
+// ============================================================================
+// Look at how PHP and JavaScript shake hands right here:
+//   1. PHP runs `json_encode($js_playlist, JSON_UNESCAPED_SLASHES)` on the server, outputting
+//      a valid JavaScript array literal (`[{ "title": "Orbital Handshake", ... }]`).
+//   2. On initial load, this `<script>` runs naturally; on an SPA soft transition, `elara-spa.js`
+//      Phase 3 clones and executes this `<script>` automatically!
+//   3. Dispatching `CustomEvent('stardust:playlist-update')` hands `newPlaylist` straight to
+//      the persistent `stardust-player.js` engine!
+?>
 <script>
     (function() {
         const newPlaylist = <?php echo json_encode($js_playlist, JSON_UNESCAPED_SLASHES); ?>;

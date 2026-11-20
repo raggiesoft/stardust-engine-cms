@@ -1,48 +1,61 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: dynamic-directory.php
- * CONTEXT: Project View / SPA Parameter Routing Test
+ * STARDUST ENGINE CMS - `$_GET` QUERY PARAMETER DEMO (`pages/projects/dynamic-directory.php`)
+ * ============================================================================
  *
- * PURPOSE:
- * Demonstrates and validates the capability of the Elara SPA router to pass
- * query string parameters (`$_GET`) to backend PHP scripts without triggering
- * a hard browser refresh.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is a URL Query String (`?id=alpha`), and how does PHP read it?
+ *   Look at a URL like `/project/dynamic-directory?id=alpha`:
+ *     - Everything BEFORE `?` (`/project/dynamic-directory`) is the **URL Path**, which
+ *       `[RENAME_THIS_ROUTER].php` uses via `parse_url(..., PHP_URL_PATH)` to load THIS file.
+ *     - Everything AFTER `?` (`id=alpha`) is the **Query String**, which PHP automatically
+ *       parses into the built-in `$_GET` associative array (`$_GET['id'] === 'alpha'`)!
  *
- * ARCHITECTURAL ROLE:
- * A standalone project page within the CMS. It simulates a database by reading
- * from a hardcoded `$catalog` array, mutating its UI state based on the presence
- * and validity of the `?id=` query parameter.
+ *   And look at how smoothly this works with `elara-spa.js`:
+ *     When you click `<a href="?id=alpha">`, `elara-spa.js` sees that `targetUrl.href` has
+ *     changed, fetches `/project/dynamic-directory?id=alpha` in the background, updates the
+ *     browser URL bar via `history.pushState()`, and swaps in the detail card WITHOUT stopping
+ *     your playing music or refreshing the browser!
  *
- * KEY COMPONENTS:
- * - State Management: Distinguishes between the master list view (no `id`),
- *   a valid detail view, and a 404 "Not Found" state if an invalid `id` is passed.
- * - Input Sanitization: Wraps `$_GET['id']` in `htmlspecialchars` and `strip_tags`
- *   to prevent XSS if the identifier is printed back to the DOM during a 404.
- *
- * MAINTENANCE NOTES:
- * - When adapting this pattern for database connections, ensure prepared statements
- *   are used rather than direct array key lookups.
+ * What 3 UI states can this single PHP file render?
+ *   1. Directory Grid State (`?id=` empty or omitted): Lists all valid records + a "Test 404 State" card.
+ *   2. Valid Detail State (`?id=alpha`, `beta`, or `gamma`): Displays the matching record's full card.
+ *   3. Not-Found Warning State (`?id=omega-protocol`): Safely displays a "Record Not Found" alert!
  * ============================================================================
  */
 
-// 1. Simulate a data source (In production, replace with json_decode(file_get_contents(...)))
+// ----------------------------------------------------------------------------
+// STEP 1: DATA SOURCE (ASSOCIATIVE ARRAY SIMULATING A JSON CATALOG)
+// ----------------------------------------------------------------------------
+// A nested PHP associative array (equivalent to a JS object `{ alpha: { name: '...', ... } }`).
+// In a larger flat-file feature, you would load this via `json_decode(file_get_contents(...), true)`.
 $catalog = [
     'alpha' => ['name' => 'Project Alpha', 'status' => 'Completed', 'lead' => 'Engineering', 'date' => '2025-01-15'],
     'beta'  => ['name' => 'Project Beta',  'status' => 'Active', 'lead' => 'Design', 'date' => '2026-06-01'],
     'gamma' => ['name' => 'Project Gamma', 'status' => 'Planning', 'lead' => 'Operations', 'date' => 'TBD']
 ];
 
-// 2. Determine Request State
-// Always sanitize input from the URL string
+// ----------------------------------------------------------------------------
+// STEP 2: READ & SANITIZE USER INPUT FROM `$_GET['id']` (CRITICAL SECURITY RULE!)
+// ----------------------------------------------------------------------------
+// NEVER trust raw data coming from the URL bar! A malicious link like
+// `?id=<script>alert('hacked')</script>` would execute JavaScript in the victim's browser
+// (a Cross-Site Scripting / **XSS** attack) if echoed raw into HTML!
+// - `strip_tags()` removes HTML/PHP `<tags>`.
+// - `htmlspecialchars()` converts any remaining `<`, `>`, `"`, `&` into harmless text entities.
 $requested_id = isset($_GET['id']) ? htmlspecialchars(strip_tags($_GET['id'])) : '';
 $is_detail_view = !empty($requested_id);
 
-// 3. Validation & State Management
+// ----------------------------------------------------------------------------
+// STEP 3: LOOK UP THE REQUESTED RECORD & DETERMINE VIEW STATE
+// ----------------------------------------------------------------------------
 $item_data = null;
 $not_found = false;
 
 if ($is_detail_view) {
+    // `array_key_exists($key, $array)` checks whether `$requested_id` (`'alpha'`, `'beta'`, `'gamma'`)
+    // is a real key in `$catalog` (similar to `Object.hasOwn(catalog, requested_id)` in JavaScript!).
     if (array_key_exists($requested_id, $catalog)) {
         $item_data = $catalog[$requested_id];
     } else {
@@ -53,6 +66,7 @@ if ($is_detail_view) {
 
 <div class="container py-5">
     
+    <!-- Page Header Banner -->
     <div class="d-flex justify-content-between align-items-end border-bottom border-primary pb-3 mb-4">
         <div>
             <h1 class="h3 fw-bold text-uppercase mb-1">Dynamic Directory</h1>
@@ -63,15 +77,18 @@ if ($is_detail_view) {
         </div>
     </div>
 
+    <?php // --- STATE A: INVALID `?id=` SLUG (e.g., `?id=omega-protocol`) --- ?>
     <?php if ($not_found): ?>
         <div class="alert alert-danger border-danger border-2 p-4 shadow-sm">
             <h4 class="alert-heading fw-bold"><i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i>Record Not Found</h4>
+            <?php // Safe to print `$requested_id` here ONLY because we sanitized it with `htmlspecialchars(strip_tags(...))` on Line 45! ?>
             <p class="mb-0">No data found for the requested identifier: <code><?php echo $requested_id; ?></code></p>
         </div>
         <a href="?id=" class="btn btn-outline-secondary mt-3">
             <i class="fa-solid fa-arrow-left me-2" aria-hidden="true"></i>Return to Directory
         </a>
 
+    <?php // --- STATE B: VALID RECORD DETAIL VIEW (e.g., `?id=alpha`) --- ?>
     <?php elseif ($is_detail_view): ?>
         <div class="card border-primary shadow-sm mb-4">
             <div class="card-header bg-primary bg-opacity-10 border-primary d-flex justify-content-between align-items-center">
@@ -110,13 +127,16 @@ if ($is_detail_view) {
             </div>
         </div>
 
+    <?php // --- STATE C: MASTER DIRECTORY GRID VIEW (Default when `?id=` is empty) --- ?>
     <?php else: ?>
         <div class="mb-4">
             <p class="text-body-secondary mb-4">Select a record below to pass its identifier through the <code>$_GET</code> superglobal.</p>
             
             <div class="row g-4">
+                <?php // `foreach ($catalog as $slug => $data)` iterates over key-value pairs (like `Object.entries(catalog)` in JS) ?>
                 <?php foreach ($catalog as $slug => $data): ?>
                     <div class="col-md-4">
+                        <?php // `urlencode($slug)` ensures any spaces or special characters in a URL parameter are safely percent-encoded! ?>
                         <a href="?id=<?php echo urlencode($slug); ?>" class="text-decoration-none">
                             <div class="card h-100 border-secondary shadow-sm hover-lift transition-all">
                                 <div class="card-body text-center p-4">
@@ -129,6 +149,7 @@ if ($is_detail_view) {
                     </div>
                 <?php endforeach; ?>
                 
+                <?php // Intentional broken-slug test card (`omega-protocol` is NOT in `$catalog`) so learners can test State A live! ?>
                 <div class="col-md-4">
                     <a href="?id=omega-protocol" class="text-decoration-none">
                         <div class="card h-100 border-danger border-opacity-50 shadow-sm hover-lift transition-all bg-danger bg-opacity-10">
@@ -146,6 +167,7 @@ if ($is_detail_view) {
 
 </div>
 
+<?php // Page-scoped `<style>` block (lives inside `#elara-layout-wrapper` so it travels cleanly with this view during SPA swaps) ?>
 <style>
     .hover-lift { transition: transform 0.2s ease, box-shadow 0.2s ease; }
     .hover-lift:hover { transform: translateY(-4px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important; }

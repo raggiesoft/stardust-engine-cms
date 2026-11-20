@@ -1,32 +1,27 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: parsedown.php (3rd Party Library)
- * VERSION: 1.8.0
+ * 3RD-PARTY VENDOR LIBRARY: Parsedown (`includes/components/3rdparty/parsedown/parsedown.php`)
+ * VERSION: 1.8.0 (MIT License — (c) Emanuil Rusev)
  *
- * PURPOSE:
- * Provides a fast, compliant Markdown parser in PHP. Converts Markdown text
- * (like lyrics, lore entries, or blog posts) into HTML for display across
- * the Stardust Engine CMS.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is Parsedown, and why do we include a 3rd-party Markdown parser here?
+ *   Writing long articles, liner notes, or story chapters in raw HTML (`<p>`, `<h2>`,
+ *   `<ul><li>`, `<strong>`) is tedious and error-prone. Authors much prefer writing
+ *   plain-text **Markdown** (`.md` files using `# Heading`, `**bold**`, `*italics*`,
+ *   and `- bullet lists`).
  *
- * ARCHITECTURAL ROLE:
- * Used as a core dependency for content rendering. It is wrapped or instantiated
- * by various view components to safely parse user or author-generated Markdown
- * into web-ready markup.
+ *   Browsers don't natively render `.md` syntax into HTML tags, and writing a spec-compliant
+ *   Markdown compiler from scratch (handling nested blockquotes, tables, fenced code blocks,
+ *   and edge cases) takes ~2,000 lines of state-machine code. Bundling Emanuil Rusev's
+ *   single-file, zero-dependency **Parsedown** class (`(new Parsedown())->text($markdown)`)
+ *   lets any PHP page in Stardust Engine CMS convert `.md` files into clean semantic HTML
+ *   on the server with zero Composer/database setup!
  *
- * KEY COMPONENTS:
- * - `text()`: The main entry point to parse a full block of Markdown.
- * - `lineElements()` / `textElements()`: Handles line-by-line block parsing.
- * - Inline parsing methods (links, bold, italic, code).
- *
- * MAINTENANCE NOTES:
- * - This is a 3rd-party library (Parsedown). DO NOT modify its core logic.
- * - Any custom markdown extensions should be built by extending the `Parsedown`
- *   class rather than modifying this file directly.
- *
- * LICENSE:
- * (c) Emanuil Rusev | http://erusev.com
- * Licensed under the MIT License.
+ * VENDOR MAINTENANCE RULE:
+ *   Because this is an upstream 3rd-party library, DO NOT edit the `Parsedown` class body
+ *   below (so future upstream security/version updates remain a clean drop-in replacement).
+ *   To add custom Markdown rules, subclass `class MyParsedown extends Parsedown` in your own file!
  * ============================================================================
  */
 

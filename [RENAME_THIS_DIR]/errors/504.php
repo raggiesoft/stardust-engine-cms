@@ -1,15 +1,29 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: 504.php
- * CONTEXT: "504 Gateway Timeout" Error View
+ * STARDUST ENGINE CMS - HTTP 504 "GATEWAY TIMEOUT" VIEW (`errors/504.php`)
+ * ============================================================================
  *
- * PURPOSE:
- * Displays a themed 504 Gateway Timeout error page when the server fails to
- * receive a timely response from an upstream server (matches `nginx.conf.example`).
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is an HTTP 504 Gateway Timeout Error?
+ *   When Nginx forwards a request to PHP-FPM (or an upstream API), it starts a
+ *   stopwatch (often 30 or 60 seconds). If the backend script hangs in an infinite
+ *   loop or waits too long on a slow external network call, Nginx stops waiting and
+ *   returns `504 Gateway Timeout` (`error_page 504` in `nginx.conf.example`).
+ *
+ * How do requests reach this file?
+ *   Either standalone via Nginx's `error_page` directive (`$is_standalone === true`)
+ *   or included inside `<main>` by the CMS router (`$is_standalone === false`).
+ *
+ * CRITICAL PHP HEADER RULE:
+ *   Keep `<?php` on Line 1 with zero HTML/whitespace above it so `http_response_code(504)`
+ *   can safely emit the HTTP status header before any HTML leaves the server.
  * ============================================================================
  */
 
+// ----------------------------------------------------------------------------
+// STEP 1: DETECT STANDALONE MODE & EMIT HTTP 504 STATUS HEADER
+// ----------------------------------------------------------------------------
 $is_standalone = !defined('ROOT_PATH');
 
 if ($is_standalone) {
@@ -21,6 +35,13 @@ if ($is_standalone) {
 }
 ?>
 
+<?php
+// ----------------------------------------------------------------------------
+// STEP 2: RENDER THEMED 504 GATEWAY TIMEOUT CARD
+// ----------------------------------------------------------------------------
+// Notice `&gt;&gt;` below: in HTML, `>` can be written as the HTML entity `&gt;` ("greater than")
+// so browsers never confuse decorative `>>` prompt arrows with closing HTML `<tag>` brackets.
+?>
 <div class="container py-5 d-flex flex-column justify-content-center" style="min-height: 70vh;">
     <div class="row justify-content-center text-center">
         <div class="col-lg-8">
@@ -50,9 +71,11 @@ if ($is_standalone) {
 </div>
 
 <?php
+// ----------------------------------------------------------------------------
+// STEP 3: CLOSE STANDALONE SHELL IF OPENED IN STEP 1
+// ----------------------------------------------------------------------------
 if ($is_standalone) {
     echo '</main></div></div>';
     require_once ROOT_PATH . '/includes/footer.php';
 }
 ?>
-

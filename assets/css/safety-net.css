@@ -1,53 +1,58 @@
 /**
  * ============================================================================
- * COMPONENT: safety-net.css
- * CONTEXT: Baseline Typography & Theming Fallbacks
- *
- * PURPOSE:
- * Provides essential structural styling that must execute before custom fonts
- * or complex themes are loaded. Ensures the site remains usable and readable
- * during FOUC (Flash of Unstyled Content) or if webfont CDNs fail.
- *
- * ARCHITECTURAL ROLE:
- * Included in the `<head>` of every page. It acts as a bridge between the browser's
- * default user-agent stylesheet and the heavy Stardust Engine CSS.
- *
- * KEY COMPONENTS:
- * - Typography Baseline: Enforces system fonts globally and standardizes
- *   heading weights to prevent severe layout shifts when custom fonts load.
- * - Dark Mode Contrast Fixes: Intercepts generic `.text-muted` and `.bg-light`
- *   classes when in a dark context (via media query or data attribute) and
- *   forces them to inherit the proper CSS variables. This prevents invisible
- *   text bugs (e.g. dark text on a dark background).
- *
- * MAINTENANCE NOTES:
- * - Do NOT place heavy styling or base64 embedded fonts in this file. It must
- *   remain as lightweight as possible.
- * - Ensure media query fallbacks (`prefers-color-scheme`) stay synchronized
- *   with explicit attribute overrides (`data-bs-theme="dark"`).
+ * STARDUST ENGINE CMS - BASELINE TYPOGRAPHY & CONTRAST SAFETY NET (`safety-net.css`)
+ * ============================================================================
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file?
+ *   Loaded right after `root.css` inside `<head>` (`includes/header.php`), this tiny
+ *   stylesheet acts as an accessibility and readability "safety net" across two areas:
+ *     1. Zero-Latency System Font Stack: Uses the crisp fonts already installed on the
+ *        visitor's device (San Francisco on macOS/iOS, Segoe UI on Windows, Roboto on
+ *        Android) so text renders in 0ms without waiting on external webfont downloads
+ *        or causing Cumulative Layout Shift (CLS) / Flash of Unstyled Text!
+ *     2. Legacy Bootstrap Utility Guardrails: Older Bootstrap snippets often use classes
+ *        like `.bg-light` or `.text-muted`. In Dark Mode, a literal white `.bg-light` box
+ *        with light-gray Dark Mode text inside it would turn completely unreadable! These
+ *        rules remap those legacy classes onto our adaptive `--bs-*` variables from `root.css`.
  * ============================================================================
  */
 
-/* Typography Baseline */
+/* ----------------------------------------------------------------------------
+ * 1. SYSTEM TYPOGRAPHY BASELINE
+ * ----------------------------------------------------------------------------
+ * The browser reads `font-family` from left to right and picks the first font installed
+ * on the user's operating system, ending with the generic `sans-serif` fallback.
+ */
 body {
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
+
+/* `font-family: inherit` tells headings to inherit `body`'s font stack automatically,
+ * while `font-weight: 700` enforces bold visual hierarchy across `<h1>`–`<h6>` and `.display-*`. */
 h1, h2, h3, h4, h5, h6, .navbar-brand, .display-1, .display-2, .display-3, .display-4 {
     font-family: inherit;
     font-weight: 700;
 }
 
-/* Dark Mode Component Fixes */
+/* ----------------------------------------------------------------------------
+ * 2. DARK MODE CONTRAST SAFETY NET (OS PREFERENCE + EXPLICIT ATTRIBUTE)
+ * ----------------------------------------------------------------------------
+ * Why `!important` here?
+ * Bootstrap's own utility classes (like `.text-muted` or `.bg-light`) already use `!important`
+ * in `bootstrap.min.css`. In CSS, the only way to override an earlier `!important` utility
+ * rule is with a more specific selector that also carries `!important`.
+ */
 @media (prefers-color-scheme: dark) {
   .text-body { color: var(--bs-body-color) !important; }
   .text-muted { color: var(--bs-secondary) !important; }
   .bg-light { background-color: var(--bs-tertiary-bg) !important; color: var(--bs-body-color); }
   
-  /* Fix button outlines on dark backgrounds */
+  /* Ensure secondary outline buttons remain clearly visible (>= 4.5:1 contrast) on dark cards */
   .btn-outline-secondary { color: #e0e0e0; border-color: #adb5bd; }
   .btn-outline-secondary:hover { background-color: #adb5bd; color: #121212; }
 }
 
+/* Mirror the exact utility remappings when Dark Mode is activated via `<html data-bs-theme="dark">` */
 [data-bs-theme="dark"] .text-body { color: var(--bs-body-color) !important; }
 [data-bs-theme="dark"] .text-muted { color: var(--bs-secondary) !important; }
 [data-bs-theme="dark"] .bg-light { background-color: var(--bs-tertiary-bg) !important; color: var(--bs-body-color); }

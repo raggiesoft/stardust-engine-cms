@@ -1,43 +1,59 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: header-default.php
- * CONTEXT: Default Global Navigation Menu
+ * STARDUST ENGINE CMS - DEFAULT NAVBAR MENU (`includes/components/headers/header-default.php`)
+ * ============================================================================
  *
- * PURPOSE:
- *     Serves as the default header navigation menu (navbar items) for the
- *     Stardust Engine CMS. Dynamically calculates the active route to apply
- *     WCAG-compliant styling highlights and exposes all included sample views.
- * 
- * DESIGN DECISIONS & FUTURE MAINTENANCE:
- *     - Active State Parsing: Uses PHP's `parse_url` to inspect `$_SERVER['REQUEST_URI']`
- *       and sets `aria-current="page"` alongside `.active.fw-bold`.
- *     - Includes a built-in Light/Dark theme switcher button (`[data-stardust-theme-toggle]`)
- *       handled via global event delegation in `includes/footer.php`.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file?
+ *   While `includes/header.php` builds the outer `<head>` and `<nav class="navbar">`
+ *   frame, THIS component renders the actual `<ul>` list of clickable navigation links
+ *   ("Home", "Examples & Demos" dropdown, "GitHub", and the Light/Dark "Theme" button)
+ *   injected inside `<div id="navbarCollapse">`.
+ *
+ * Why separate `header-default.php` from `includes/header.php`?
+ *   Because a large website might host multiple distinct sections or sub-brands! Any
+ *   route or `"common"` block in `data/routes/*.json` can specify `"headerMenu": "header-docs"`
+ *   to swap in a completely different navigation menu without duplicating `<head>` SEO logic.
+ *
+ * How do active highlights stay updated during SPA navigation?
+ *   Every time you click a link, `elara-spa.js` fetches the freshly rendered HTML from PHP
+ *   (where `$request_uri` now matches the new URL!) and swaps the `<header>` element—so
+ *   both the visual `.active.fw-bold` highlight AND the screen-reader `aria-current="page"`
+ *   attribute automatically track whichever page you are viewing!
  * ============================================================================
  */
 
-// 1. Determine Active States for UI Highlighting
+// ----------------------------------------------------------------------------
+// STEP 1: INSPECT THE CURRENT URL TO COMPUTE ACTIVE LINK STATES
+// ----------------------------------------------------------------------------
+// Parse the clean URL path (without `?query=params`) and strip trailing slashes on subpaths.
 $request_uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
 if (strlen($request_uri) > 1) {
     $request_uri = rtrim($request_uri, '/');
 }
 
+// Boolean flags used in ternary expressions (`$isHome ? 'active fw-bold' : ''`) inside the HTML below:
+// - `$isHome` is `true` on `/` (or `/home`).
+// - `str_starts_with($request_uri, '/project')` (introduced in PHP 8.0, just like JS `.startsWith()`)
+//   highlights the parent "Examples & Demos" dropdown whenever ANY `/project/*` demo route is open!
 $isHome = ($request_uri === '/' || $request_uri === '/home');
 $isProject = str_starts_with($request_uri, '/project');
 ?>
 
+<?php // `ms-auto` ("margin-start: auto" in Flexbox) pushes the entire navigation list neatly to the right side of the navbar! ?>
 <ul class="navbar-nav ms-auto mb-2 mb-md-0 align-items-md-center gap-md-1">
   
-  <!-- Primary Home Link -->
+  <!-- 1. Primary Home Link (`aria-current="page"` tells screen readers "this link is the page you are currently on") -->
   <li class="nav-item">
     <a class="nav-link <?php echo $isHome ? 'active fw-bold' : ''; ?>" <?php echo $isHome ? 'aria-current="page"' : ''; ?> href="/">
         <i class="fa-solid fa-house me-1 text-primary" aria-hidden="true"></i>Home
     </a>
   </li>
 
-  <!-- Dropdown Menu for Included CMS Demo Routes -->
+  <!-- 2. Bootstrap 5 Dropdown Menu Showcasing All Included Architecture & Audio Demos -->
+  <?php // Notice `data-bs-toggle="dropdown"` on the `<a>` below: `elara-spa.js` Guard Clause 1 detects `data-bs-toggle` and lets Bootstrap open the menu instead of navigating! ?>
   <li class="nav-item dropdown">
     <a class="nav-link dropdown-toggle <?php echo $isProject ? 'active fw-bold' : ''; ?>" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
         <i class="fa-solid fa-compass me-1 text-primary" aria-hidden="true"></i>Examples &amp; Demos
@@ -79,14 +95,15 @@ $isProject = str_starts_with($request_uri, '/project');
     </ul>
   </li>
 
-  <!-- External Source Code Link -->
+  <!-- 3. External GitHub Source Link (`elara-spa.js` Guard Clause 3 & 4 ignore `target="_blank"` and external origins) -->
   <li class="nav-item">
     <a class="nav-link" href="https://github.com/raggiesoft/stardust-engine-cms" target="_blank" rel="noopener noreferrer">
         <i class="fa-brands fa-github me-1" aria-hidden="true"></i>GitHub
     </a>
   </li>
 
-  <!-- Persistent Theme Toggle Button -->
+  <!-- 4. Light / Dark Mode Theme Toggle Button -->
+  <?php // Uses the custom `data-stardust-theme-toggle` attribute listened to via global event delegation in `includes/footer.php`! ?>
   <li class="nav-item ms-md-2 mt-2 mt-md-0">
     <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-stardust-theme-toggle aria-label="Toggle Light or Dark Color Theme">
         <i class="fa-solid fa-circle-half-stroke me-1" aria-hidden="true"></i>Theme

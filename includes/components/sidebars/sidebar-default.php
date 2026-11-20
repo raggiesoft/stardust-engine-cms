@@ -1,23 +1,36 @@
 <?php
 /**
  * ============================================================================
- * COMPONENT: sidebar-default.php
- * CONTEXT: Default Contextual Sidebar Navigation
+ * STARDUST ENGINE CMS - DEFAULT CONTEXTUAL SIDEBAR (`includes/components/sidebars/sidebar-default.php`)
+ * ============================================================================
  *
- * PURPOSE:
- *     Provides the default sidebar navigation component for the Stardust Engine CMS.
- *     Renders alongside the main content area in multi-column layouts, offering 
- *     contextual navigation to all included sample views and documentation.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file?
+ *   When a route in `data/routes/routes.json` sets `"showSidebar": true` (inherited
+ *   automatically from `"common"` across `/project`, `/project/album-releases`,
+ *   `/project/radio`, `/project/dynamic-directory`, and `/project/secret-page`),
+ *   our main router (`[RENAME_THIS_ROUTER].php`) opens a left-hand `<aside>` column
+ *   on desktop/tablet screens (`col-md-3 col-lg-2`) and includes THIS file inside it!
+ *
+ *   Meanwhile, routes that set `"showSidebar": false` or `"sidebar": false` (like `/`
+ *   and `/project/about`) skip `<aside>` completely so `<main>` expands to full 12-column width.
+ *
+ * How does it highlight the active page?
+ *   Reads `$_SERVER['REQUEST_URI']` on every render (both hard loads and `elara-spa.js`
+ *   background fetches!) and adds `fw-bold bg-body-secondary` to whichever link matches
+ *   the current URL path.
  * ============================================================================
  */
 
+// Extract and normalize the current URL path (stripping `?query=strings` and trailing `/`)
+// so `/project/dynamic-directory?id=alpha` still highlights the `/project/dynamic-directory` link!
 $sidebar_uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 if (strlen($sidebar_uri) > 1) {
     $sidebar_uri = rtrim($sidebar_uri, '/');
 }
 ?>
 
-<!-- Local Navigation Block -->
+<!-- Card 1: Internal Section Navigation (`elara-spa.js` swaps `#elara-layout-wrapper` on click while keeping audio playing!) -->
 <div class="card border-0 bg-transparent mb-4">
     <div class="card-body p-0 p-xl-2">
         <h2 class="h6 text-uppercase fw-bold text-body-secondary mb-3 small border-bottom border-secondary-subtle pb-2">
@@ -63,7 +76,7 @@ if (strlen($sidebar_uri) > 1) {
     </div>
 </div>
 
-<!-- External Links Block -->
+<!-- Card 2: External Repository Links (`target="_blank"` opens in a new browser tab) -->
 <div class="card border-0 bg-transparent">
     <div class="card-body p-0 p-xl-2">
         <h2 class="h6 text-uppercase fw-bold text-body-secondary mb-3 small border-bottom border-secondary-subtle pb-2">

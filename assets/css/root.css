@@ -1,30 +1,53 @@
 /* ==========================================================================
- * ARCHITECTURAL OVERVIEW: root.css
+ * STARDUST ENGINE CMS - DESIGN TOKENS & COLOR MODES (`assets/css/root.css`)
  * ==========================================================================
- * Defines the core color palette, CSS variables, and dynamic theme mappings 
- * for the Stardust Engine CMS. This acts as the foundational design system 
- * overlay on top of Bootstrap 5.3.8.
- * 
- * WCAG 2.1 AA / SECTION 508 COMPLIANCE:
- * - Every semantic token (--bs-primary, --bs-secondary, --bs-info, --bs-success,
- *   --bs-warning, --bs-danger) is calibrated to achieve >= 4.5:1 contrast
- *   against its corresponding surface in both Light Mode (#f8f9fa) and Dark Mode (#121212).
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL LEARNERS):
+ * What is this file?
+ *   This stylesheet is our website's "master paint palette." Instead of scattering
+ *   hardcoded hex color codes like `#005bb5` across 30 different files (which would
+ *   be a nightmare to update or switch into Dark Mode!), we define **CSS Custom
+ *   Properties** (also called **CSS Variables**, written `--variable-name: value;`)
+ *   once at the document root (`:root`). Every button, card, link, and alert on the
+ *   site then references `var(--bs-primary)` or `var(--bs-body-bg)`.
  *
- * FUTURE MAINTENANCE NOTES:
- * - Always provide both hex values AND comma-separated RGB variants 
- *   (`--bs-*-rgb`) when adding new colors, as Bootstrap relies on the RGB 
- *   forms for opacity modifications via `rgba()`.
- * - The forced dark mode block (`[data-bs-theme="dark"]`) MUST perfectly mirror 
- *   the `@media (prefers-color-scheme: dark)` block to ensure manual theme 
- *   overrides via settings.json or the user toggle work identically to system preferences.
+ * How does it connect to Bootstrap 5.3.8 & Our Theme Toggle?
+ *   Bootstrap 5.3+ reads variables starting with `--bs-*` natively! By overriding
+ *   those `--bs-*` variables in three blocks below, we get automatic + manual theming:
+ *     Block 1 (`:root, [data-bs-theme="light"]`): Default Light Mode colors.
+ *     Block 2 (`@media (prefers-color-scheme: dark)`): Automatic Dark Mode when the
+ *             visitor's Mac, Windows PC, iPhone, or Android phone is set to Dark Mode
+ *             (unless the user explicitly clicked the toggle to choose `"light"`).
+ *     Block 3 (`[data-bs-theme="dark"]`): Manual or route-forced Dark Mode when JavaScript
+ *             or PHP sets `<html data-bs-theme="dark">`.
+ *
+ * WHY DO EVERY COLOR HAVE TWO VARIABLES (`--bs-primary` AND `--bs-primary-rgb`)?
+ *   In standard CSS, you cannot easily write `rgba(#005bb5, 0.12)`—`rgba()` expects
+ *   three comma-separated red, green, blue numbers (`0` to `255`) plus an alpha opacity
+ *   (`0.0` transparent to `1.0` solid). Storing `--bs-primary-rgb: 0, 91, 181;` lets
+ *   Bootstrap and `extras.css` write `rgba(var(--bs-primary-rgb), 0.12)` to create
+ *   translucent glowing borders and tinted badges from the exact same brand color!
+ *
+ * WCAG 2.1 AA / SECTION 508 ACCESSIBILITY COMPLIANCE:
+ *   Web accessibility law and WCAG 2.1 Level AA require normal body text to maintain
+ *   at least a **4.5:1 luminance contrast ratio** against its background so users with
+ *   low vision, color blindness, or bright outdoor screen glare can read effortlessly.
+ *   Every semantic color token below has been contrast-verified in both Light Mode
+ *   (`#f8f9fa` surface) and Dark Mode (`#0b0f19` surface).
  * ========================================================================== */
 
 /* --------------------------------------------------------------------------
- * 1. Light Mode (Default Theme State — WCAG 2.1 AA Verified on #f8f9fa)
- * -------------------------------------------------------------------------- */
+ * 1. LIGHT MODE PALETTE (Default State & Explicit `[data-bs-theme="light"]`)
+ * --------------------------------------------------------------------------
+ * CSS Selector Breakdown:
+ * - `:root` matches the top-level `<html>` element of the page, making every `--bs-*`
+ *   variable declared inside it inherited by every child element on the page.
+ * - `[data-bs-theme="light"]` is a CSS "attribute selector" matching any element with
+ *   the HTML attribute `data-bs-theme="light"` (set when a user clicks the Theme toggle).
+ */
 :root,
 [data-bs-theme="light"] {
-  --bs-primary: #005bb5;       /* Engine Blue - Primary Brand Accent (6.4:1 contrast) */
+  /* Semantic Brand & Feedback Accents (each paired with its raw R, G, B channels) */
+  --bs-primary: #005bb5;       /* Engine Blue - Primary Brand Accent (6.4:1 contrast on #f8f9fa) */
   --bs-primary-rgb: 0, 91, 181;
   
   --bs-secondary: #495057;     /* Slate - Subtle Elements & Muted Text (7.5:1 contrast) */
@@ -33,43 +56,54 @@
   --bs-success: #146c43;       /* Deep Green - Validations & Positives (6.1:1 contrast) */
   --bs-success-rgb: 20, 108, 67;
   
-  --bs-info: #005a7a;          /* Deep Cyan - Highlights & Alerts (7.3:1 contrast) */
+  --bs-info: #005a7a;          /* Deep Cyan - Highlights & Info Alerts (7.3:1 contrast) */
   --bs-info-rgb: 0, 90, 122;
 
-  --bs-warning: #92400e;       /* Deep Amber - Cautions (7.2:1 contrast) */
+  --bs-warning: #92400e;       /* Deep Amber - Cautions & Warnings (7.2:1 contrast) */
   --bs-warning-rgb: 146, 64, 14;
 
   --bs-danger: #b02a37;        /* Alert Red - Errors & Destructive Actions (5.8:1 contrast) */
   --bs-danger-rgb: 176, 42, 55;
   
-  /* Structural Surfaces */
-  --bs-body-bg: #f8f9fa;       /* Very Light Gray - Page Base */
-  --bs-body-color: #111827;    /* Deep Slate - Primary Typography (16.8:1 contrast) */
+  /* Structural Page & Card Surfaces */
+  --bs-body-bg: #f8f9fa;       /* Soft Off-White Page Canvas (reduces harsh pure-white eye strain) */
+  --bs-body-color: #111827;    /* Deep Slate Primary Text (16.8:1 contrast — exceeds WCAG AAA!) */
   --bs-body-bg-rgb: 248, 249, 250;
   --bs-body-color-rgb: 17, 24, 39;
-  --bs-tertiary-bg: #eef2f6;
+  --bs-tertiary-bg: #eef2f6;   /* Subtle recessed/card surface for sidebars, headers, and callouts */
   --bs-tertiary-bg-rgb: 238, 242, 246;
   --bs-secondary-color: #495057;
 
-  /* Interactive Elements */
+  /* Hyperlink Colors (Default & Mouse Hover States) */
   --bs-link-color: #005bb5;
   --bs-link-color-rgb: 0, 91, 181;
   --bs-link-hover-color: #003d82;
   --bs-link-hover-color-rgb: 0, 61, 130;
   
-  /* Dividing Elements */
+  /* Hairline Borders & Translucent Dividers */
   --bs-border-color: #cbd5e1;
   --bs-border-color-translucent: rgba(15, 23, 42, 0.15);
 }
 
 /* --------------------------------------------------------------------------
- * 2. Dark Mode Override (System Preference Driven — Respects Explicit Light Mode)
- * -------------------------------------------------------------------------- */
+ * 2. AUTOMATIC OS DARK MODE (`@media (prefers-color-scheme: dark)`)
+ * --------------------------------------------------------------------------
+ * How does CSS know your operating system is in Dark Mode—even with JavaScript disabled?
+ * - `@media (prefers-color-scheme: dark)` is a browser Media Query that activates
+ *   automatically whenever the user's OS preference is set to Dark!
+ * - Look closely at `:root:not([data-bs-theme="light"])`:
+ *   `:not(...)` is the CSS negation pseudo-class. It means: "Apply OS Dark Mode ONLY if
+ *   `<html data-bs-theme="light">` is NOT set." That way, if an OS Dark Mode user clicks
+ *   our site's Theme button to switch to Light Mode, their explicit choice wins!
+ * - Notice how Dark Mode uses lighter, luminous pastel accents (`#38bdf8` Sky Cyan instead
+ *   of `#005bb5` Dark Navy): dark navy text is readable on white paper, whereas luminous
+ *   cyan is needed to achieve >= 4.5:1 contrast against deep space slate (`#0b0f19`)!
+ */
 @media (prefers-color-scheme: dark) {
   :root:not([data-bs-theme="light"]) {
     /* Structural Surfaces */
-    --bs-body-bg: #0b0f19;      /* Deep Space Slate */
-    --bs-body-color: #f1f5f9;   /* Star White text for optimal contrast (16.9:1) */
+    --bs-body-bg: #0b0f19;      /* Deep Space Slate background */
+    --bs-body-color: #f1f5f9;   /* Crisp Star White text (16.9:1 contrast on #0b0f19) */
     --bs-body-bg-rgb: 11, 15, 25;
     --bs-body-color-rgb: 241, 245, 249;
 
@@ -79,20 +113,20 @@
     --bs-secondary: #94a3b8;    /* Cool Slate Muted Text (7.4:1 contrast) */
     --bs-secondary-rgb: 148, 163, 184;
     --bs-secondary-color: #94a3b8;
-    --bs-border-color: #1e293b; /* Subdued borders to reduce glare */
+    --bs-border-color: #1e293b; /* Subdued slate borders to prevent harsh white grid lines */
     --bs-border-color-translucent: rgba(255, 255, 255, 0.14);
 
     /* Interactive Elements */
-    --bs-link-color: #38bdf8;   /* Brightened blue for dark background legibility */
+    --bs-link-color: #38bdf8;   /* High-contrast cyan links on dark surfaces */
     --bs-link-color-rgb: 56, 189, 248;
     --bs-link-hover-color: #7dd3fc;
     --bs-link-hover-color-rgb: 125, 211, 252;
     
-    /* Backgrounds */
-    --bs-tertiary-bg: #111827;  /* Slightly elevated surface color */
+    /* Elevated Card / Sidebar Surfaces */
+    --bs-tertiary-bg: #111827;  /* Slightly lighter slate so cards stand out from #0b0f19 */
     --bs-tertiary-bg-rgb: 17, 24, 39;
 
-    /* Thematic Adjustments for Dark Backgrounds */
+    /* Semantic Status Colors Adjusted for Dark Surfaces (WCAG AA >= 4.5:1) */
     --bs-success: #4ade80;
     --bs-success-rgb: 74, 222, 128;
     --bs-info: #38bdf8;
@@ -105,11 +139,16 @@
 }
 
 /* --------------------------------------------------------------------------
- * 3. Forced Dark Mode Override (Manual Trigger Driven)
+ * 3. EXPLICIT / FORCED DARK MODE (`[data-bs-theme="dark"]`)
  * -------------------------------------------------------------------------- 
- * This block exactly duplicates the properties from the @media query above.
- * It activates when `data-bs-theme="dark"` is injected by `header.php` via 
- * the `$settings['forceDarkThemes']` configuration logic or the user toggle.
+ * Why duplicate the exact Dark Mode variables here outside `@media`?
+ * Suppose a user's laptop OS is in Light Mode, AND:
+ *   a) They click our site's "Theme" button to turn on Dark Mode (`<html data-bs-theme="dark">`), OR
+ *   b) A specific section (like the Radio Console hero banner in `pages/projects/radio.php`!)
+ *      puts `data-bs-theme="dark"` on a single `<div>` card to create a dark console island
+ *      inside an otherwise light page!
+ * Because CSS variables cascade downward from ANY element carrying `[data-bs-theme="dark"]`,
+ * this selector makes both whole-page Dark Mode AND scoped dark UI islands work seamlessly!
  */
 [data-bs-theme="dark"] {
   --bs-body-bg: #0b0f19;

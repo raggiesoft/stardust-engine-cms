@@ -1,180 +1,244 @@
 /**
  * =========================================================================================
- * ARCHITECTURAL OVERVIEW: elara-spa.js
+ * STARDUST ENGINE CMS - ELARA VANILLA JS SPA ROUTER (`assets/js/elara-spa.js`)
  * =========================================================================================
- * RaggieSoft Elara SPA Router (Vanilla JS)
- * This script serves as the core navigation engine for the Stardust Engine CMS. It acts as
- * a lightweight, vanilla JavaScript replacement for libraries like Turbo or Pjax, enabling
- * instantaneous "soft" page transitions without full browser reloads.
- * 
- * CORE RESPONSIBILITIES:
- * 1. Event Interception: Hijacks all compliant `<a>` link clicks to prevent hard reloads.
- * 2. DOM Swapping: Fetches target URLs via AJAX, parses the response, and atomically swaps
- *    specific "zones" (e.g., `#elara-layout-wrapper`) while keeping the shell intact.
- * 3. Asset Synchronization: Diffs and synchronizes `<head>` elements (stylesheets, meta tags)
- *    to ensure proper visual rendering for the newly loaded view.
- * 4. State Management: Integrates with the HTML5 History API (pushState/popstate) to 
- *    maintain correct back/forward button behavior.
- * 
- * FUTURE MAINTENANCE NOTES:
- * - If you modify the core page layout IDs in the templates (e.g., `#elara-layout-wrapper`),
- *   you MUST update the `swapZones` array in this file.
- * - The `scrollRestoration` logic and timing timeouts (15ms) are highly sensitive. Altering 
- *   these may reintroduce scroll jumping or flash-of-unstyled-content (FOUC) artifacts.
+ * PLAIN-ENGLISH OVERVIEW (FOR 100-LEVEL JAVASCRIPT LEARNERS):
+ * What is a "Single Page Application" (SPA) Router, and why did we write our own in Vanilla JS?
+ *   Normally on the web, clicking `<a href="/project/radio">` causes a "Hard Reload":
+ *     1. The browser throws away the ENTIRE current page (destroying any playing `<audio>`!).
+ *     2. The screen flashes blank white while re-downloading CSS, fonts, and JavaScript.
+ *     3. Your music stops dead in the middle of a song!
+ *
+ *   Big frameworks like React or Next.js solve this by shipping megabytes of JavaScript.
+ *   `elara-spa.js` achieves the exact same instantaneous "Soft Navigation" in ~300 lines of
+ *   pure, zero-dependency Vanilla JavaScript!
+ *
+ * How does a click flow through this file from start to finish?
+ *   1. Loaded once via `<script src="/assets/js/elara-spa.js" defer></script>` in `includes/header.php`.
+ *   2. Uses **Event Delegation** on `document.body` to listen for clicks on ANY `<a href="...">` link.
+ *   3. Checks 5 safety rules (ignoring dropdown buttons, `mailto:`, `target="_blank"`, external sites,
+ *      and same-page `#anchor` jumps). If the link is a normal internal page link, it calls
+ *      `e.preventDefault()` to cancel the browser's hard reload!
+ *   4. Calls `fetch(url)` (using `async` / `await`) to download the next page's HTML in the background
+ *      from our PHP router (`[RENAME_THIS_ROUTER].php`).
+ *   5. Uses the browser's built-in `DOMParser` to turn that raw HTML string into an in-memory
+ *      `Document` tree (`doc`) without touching the visible screen yet.
+ *   6. Syncs `<head>` stylesheets and theme attributes (`data-bs-theme`), then surgically replaces
+ *      ONLY three zones on screen:
+ *        - `'header'` (so the active nav link highlight updates)
+ *        - `'#elara-layout-wrapper'` (the sidebar + `<main id="main-content">`)
+ *        - `'#elara-master-footer'` (the visual footer)
+ *      Notice what is NOT in `swapZones`: **`#global-player-zone`**! Because the audio player sits
+ *      outside those three zones, your song never drops a single millisecond of audio across clicks!
+ *   7. Updates the browser URL bar via `history.pushState()`, listens for Back/Forward button presses
+ *      via `window.addEventListener('popstate', ...)`, and moves keyboard/screen-reader focus to
+ *      `#main-content` so blind and keyboard-only users know the new page has arrived!
  * =========================================================================================
  */
 
 // -----------------------------------------------------------------------------------------
-// Initialization: Scroll Management
+// STEP 0: TAKE MANUAL CONTROL OF BROWSER SCROLL RESTORATION
 // -----------------------------------------------------------------------------------------
-// Tell the browser to yield control of scroll positions to Elara. This prevents the browser
-// from abruptly jumping to previous scroll coordinates while the old DOM is still rendering.
+// By default, browsers try to remember how far down you scrolled and jump back there automatically
+// during history navigation—which causes ugly vertical "bouncing" if it fires BEFORE our new
+// page's HTML has been swapped in! Checking `'scrollRestoration' in history` safely verifies the
+// browser supports this property, then sets it to `'manual'` so Elara controls scroll position cleanly.
 if ('scrollRestoration' in history) {
     history.scrollRestoration = 'manual';
 }
 
+// `DOMContentLoaded` fires as soon as the initial HTML document is parsed and `document.body` exists
+// (without waiting for slow external images to finish downloading).
 document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------------------
-    // 1. Intercept All Link Clicks
+    // STEP 1: INTERCEPT INTERNAL LINK CLICKS VIA EVENT DELEGATION
     // -------------------------------------------------------------------------------------
-    // Bind a global click listener to the body to catch all current and future injected links.
+    // JAVASCRIPT 101 CONCEPT — WHY ATTACH ONE LISTENER TO `document.body` INSTEAD OF `querySelectorAll('a')`?
+    // If we attached `.addEventListener('click', ...)` to every `<a>` tag on initial load, all the
+    // NEW `<a>` tags swapped into `#elara-layout-wrapper` on Page 2 wouldn't have listeners attached!
+    // In the DOM, click events "bubble up" from the clicked element (`<span>` or `<i>` icon inside `<a>`)
+    // up through its parents all the way to `document.body`. Listening once on `document.body` catches
+    // clicks on every link that exists today AND every link injected in the future!
     document.body.addEventListener('click', async (e) => {
-        // Look up the DOM tree to find the closest anchor tag
+        // `e.target` is the exact element clicked (which might be an `<i>` icon or `<h3>` inside `<a>`).
+        // `.closest('a')` walks UP the ancestor chain to find the enclosing `<a>` tag (or `null` if
+        // the user clicked plain text/buttons). If `null`, `return` immediately and do nothing.
         const link = e.target.closest('a');
         if (!link) return;
 
+        // Read the raw `href` attribute string exactly as written in HTML (e.g., `"/project"` or `"#"`).
         const href = link.getAttribute('href');
 
-        // Condition 1: Let Bootstrap Native JS handle its own interactive components
-        // (e.g., dropdowns, modals, tabs)
+        // --- GUARD CLAUSE 1: Ignore Bootstrap Interactive UI Triggers ---
+        // Dropdown toggles (`Examples & Demos` in `header-default.php`) use `<a href="#" data-bs-toggle="dropdown">`.
+        // Bootstrap's own JS opens the menu; we just stop `#` from jumping to the top of the page.
         if (link.hasAttribute('data-bs-toggle') || link.hasAttribute('data-bs-dismiss')) {
-            // Prevent the browser from jumping to the anchor hash and breaking the SPA state
             if (href && href.startsWith('#')) e.preventDefault();
             return; 
         }
         
-        // Condition 2: Ignore dead links and specialized utility protocols (mail/phone)
+        // --- GUARD CLAUSE 2: Ignore Non-HTTP Protocols & Empty Hash Links ---
+        // Links like `mailto:hello@...`, `tel:...`, or `javascript:location.reload()` (on 502/503 error pages)
+        // must be handled natively by the browser or operating system—not fetched as web pages!
         if (!href || href === '#' || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:')) {
             if (href === '#') e.preventDefault();
             return;
         }
 
-        // Condition 3: Ignore links intending to open in new tabs or modified via keyboard
+        // --- GUARD CLAUSE 3: Respect "Open in New Tab" & Modifier Keys ---
+        // If a link has `target="_blank"` OR the user held Ctrl (Windows/Linux), Cmd (`metaKey` on Mac),
+        // or Shift while clicking to open a new tab/window, let the browser open that tab normally!
         if (link.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey) return;
 
-        // Resolve absolute paths for consistent comparison
+        // Parse both the clicked link and the current page into standard `URL` objects.
+        // `new URL(link.href, window.location.href)` automatically turns relative URLs like `"?id=alpha"`
+        // or `"/project"` into full structured objects with `.origin`, `.pathname`, and `.hash` properties!
         const targetUrl = new URL(link.href, window.location.href);
         const currentUrl = new URL(window.location.href);
 
-        // Condition 4: Ignore external links pointing outside the current domain
+        // --- GUARD CLAUSE 4: Ignore External Websites (Cross-Origin Links) ---
+        // `.origin` is scheme + domain + port (e.g., `"http://localhost:8000"`). If the link points to
+        // `"https://github.com"`, origins won't match—let the browser navigate externally!
         if (targetUrl.origin !== currentUrl.origin) return;
         
-        // Condition 5: Robustly ignore same-page anchor hash links
-        // If the path is identical and an anchor is specified, let the browser handle it natively.
+        // --- GUARD CLAUSE 5: Allow Native In-Page `#anchor` Jumps (Like "Skip to Main Content"!) ---
+        // If we are already on `/project` and the user clicks `<a href="#main-content">`, let the browser
+        // jump straight to `#main-content` without re-fetching the page from the server.
         if (targetUrl.pathname === currentUrl.pathname) {
             if (targetUrl.hash !== '' || link.href.endsWith('#')) {
                 return; 
             }
         }
 
-        // --- All checks passed: Elara takes over ---
+        // --- ALL 5 GUARD CLAUSES PASSED: ELARA TAKES OVER! ---
         
-        // Prevent the standard browser hard reload
+        // `e.preventDefault()` cancels the browser's default hard page reload!
         e.preventDefault();
         
-        // Execute the asynchronous soft navigation sequence
+        // `await` pauses this async click handler while `navigateTo()` fetches and swaps the new page.
         await navigateTo(targetUrl.href);
     });
 
 
     // -------------------------------------------------------------------------------------
-    // 2. Handle Browser Back/Forward Buttons
+    // STEP 2: HANDLE BROWSER BACK & FORWARD BUTTONS (`popstate`)
     // -------------------------------------------------------------------------------------
+    // When `history.pushState()` adds entries to the browser history stack, clicking the browser's
+    // Back or Forward button changes `window.location.href` and fires the `'popstate'` event
+    // instead of reloading the page.
+    // CRITICAL DETAIL: Notice we pass `false` as the second argument (`pushState = false`)!
+    // Why? Because the browser ALREADY moved backward/forward to that history entry—if we pushed
+    // it again, the user would get trapped in a loop unable to go further back!
     window.addEventListener('popstate', async (e) => {
-        // Re-run the soft navigation logic when the user utilizes history buttons.
-        // Pass 'false' to pushState to prevent duplicating the history entry.
         await navigateTo(window.location.href, false);
     });
 });
 
 /**
  * -----------------------------------------------------------------------------------------
- * Core Navigation Engine
+ * STEP 3: THE CORE SOFT-NAVIGATION ENGINE (`navigateTo`)
  * -----------------------------------------------------------------------------------------
- * Performs the AJAX fetch, DOM parsing, state management, and visual rendering updates.
+ * JAVASCRIPT 101 CONCEPT — WHAT DO `async` AND `await` MEAN?
+ *   Fetching a web page over Wi-Fi/Internet takes time (e.g., 10–100 milliseconds). Instead of
+ *   freezing the entire browser tab while waiting, `fetch(url)` returns a **Promise** (a future
+ *   value). Marking a function `async` lets us write `const response = await fetch(url);`, which
+ *   cleanly waits for the network reply in the background while animations and audio keep running!
  * 
- * @param {string} url - The target destination URL to fetch.
- * @param {boolean} pushState - Whether to record this transition in browser history.
+ * @param {string} url - Full destination URL to load (e.g., `"http://localhost:8000/project/radio"`).
+ * @param {boolean} pushState - `true` on link clicks (adds history entry); `false` on Back/Forward.
  */
 async function navigateTo(url, pushState = true) {
-    // Fire global event to trigger UI loader animations (e.g., #page-loader)
+    // Broadcast a custom DOM event `'elara:navigating'` so `includes/header.php` can show the
+    // `#page-loader` progress bar if a slow network connection takes noticeable time.
     document.dispatchEvent(new CustomEvent('elara:navigating'));
 
+    // Wrap network & parsing work in `try { ... } catch (error) { ... }` so if Wi-Fi blips or
+    // something unexpected fails, we gracefully fall back to a normal `window.location.href = url` navigation.
     try {
-        // Fetch the raw HTML string of the target page
+        // 1. Request the target URL from our PHP server in the background via the Fetch API.
         const response = await fetch(url);
+        // Note: `response.ok` is `true` for HTTP 200–299 status codes. If the server returned a
+        // 404 or 500 status code, throwing an Error jumps straight to `catch`, triggering a clean
+        // browser redirect (`window.location.href = url`) so the themed 404/500 error page renders accurately!
         if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        // Read the body of the HTTP response as a raw HTML string (`"<!doctype html><html>..."`).
         const htmlString = await response.text();
 
-        // Convert the raw string into a queryable DOM tree in memory
+        // 2. Parse the raw HTML string into a real, queryable DOM tree in RAM!
+        // `DOMParser` is built into every modern browser. `doc` works just like `document`
+        // (`doc.querySelector(...)`, `doc.head`, `doc.documentElement`), except it lives purely in
+        // memory off-screen until we move pieces of it into the live `document`!
         const parser = new DOMParser();
         const doc = parser.parseFromString(htmlString, 'text/html');
 
-        // Extract metadata and verify the target page is an Elara-compatible layout
+        // `?.` is JavaScript's "Optional Chaining" operator: if `<title>` exists, grab `.innerText`;
+        // if `<title>` is missing (`null`), return `undefined` safely instead of crashing with a TypeError!
         const newTitle = doc.querySelector('title')?.innerText;
+        // Verify the fetched HTML actually contains Stardust's `#elara-layout-wrapper` shell.
         let hasCoreLayout = doc.querySelector('#elara-layout-wrapper');
 
         if (hasCoreLayout) {
             // =============================================================================
-            // --- Phase 1: HEAD & META SYNC ENGINE ---
+            // --- PHASE 1: `<head>` & `<html>` THEME/STYLESHEET SYNCHRONIZATION ---
             // =============================================================================
+            // Different routes in `routes.json` might force Dark Mode (`<html data-bs-theme="dark">`)
+            // or load extra route-specific `<link rel="stylesheet">` files. Since we aren't reloading
+            // the whole page, we sync `<html>` attributes and `<head>` styles manually!
 
-            // Extract DOM attributes to synchronize forced themes (`data-bs-theme`, classes)
+            // `Array.from(...)` converts browser `NamedNodeMap` / `NodeList` collections into real
+            // JavaScript Arrays so we can use `.forEach()` and `.some()`.
             const newHtmlAttrs = Array.from(doc.documentElement.attributes);
             const currentHtmlAttrs = Array.from(document.documentElement.attributes);
 
-            // Step 1.1: Purge stale attributes that exist on the current DOM but NOT on the new page
+            // Step 1.1: Remove any `<html>` attribute (e.g., a forced `data-bs-theme="dark"` from the
+            // previous page) that is no longer present on the incoming page's `<html>` tag.
             currentHtmlAttrs.forEach(attr => {
                 if (!doc.documentElement.hasAttribute(attr.name)) {
                     document.documentElement.removeAttribute(attr.name);
                 }
             });
 
-            // Step 1.2: Add or update attributes mapped from the incoming page
+            // Step 1.2: Copy all `<html>` attributes (`lang="en"`, `class="h-100"`, etc.) from the incoming page.
             newHtmlAttrs.forEach(attr => {
                 document.documentElement.setAttribute(attr.name, attr.value);
             });
 
-            // Step 1.3: THE SYSTEM RESTORE
-            // If the new page has no forced theme, re-apply the user's OS or localized preference
+            // Step 1.3: RESTORE USER'S SAVED OR OS COLOR THEME!
+            // If the incoming page didn't force a specific `data-bs-theme` on the server, Step 1.1 just
+            // cleared `data-bs-theme` off `<html>`! Here we immediately restore either:
+            //   a) The user's explicit choice saved in `localStorage.getItem('theme')`, OR
+            //   b) Their operating system's `prefers-color-scheme: dark` setting!
             if (!doc.documentElement.hasAttribute('data-bs-theme')) {
                 const storedTheme = localStorage.getItem('theme');
                 const preferredTheme = storedTheme ? storedTheme : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
                 document.documentElement.setAttribute('data-bs-theme', preferredTheme);
             }
 
-            // Step 1.4: Diff and Update External Stylesheets
-            // Utility to extract base URLs, ignoring cache-busting `?v=` timestamps
+            // Step 1.4: Diff & Sync External `<link rel="stylesheet">` Files Without Flashing!
+            // Why diff instead of deleting and re-adding all stylesheets? Because deleting `bootstrap.min.css`
+            // and `root.css` even for 5ms would cause a giant Flash of Unstyled Content (FOUC)!
+            // `split('?')[0]` strips cache-busting query strings (`?v=123`) when comparing stylesheet URLs.
             const getBaseHref = (link) => link.href.split('?')[0]; 
             const newLinks = Array.from(doc.querySelectorAll('link[rel="stylesheet"]'));
             const oldLinks = Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
 
-            // Append newly discovered stylesheets to the head
+            // Add any NEW stylesheet required by the incoming page that isn't already loaded.
             newLinks.forEach(newLink => {
                 if (!oldLinks.some(old => getBaseHref(old) === getBaseHref(newLink))) {
                     document.head.appendChild(newLink.cloneNode(true));
                 }
             });
 
-            // Remove obsolete stylesheets no longer required by the incoming page
+            // Remove any OLD page-specific stylesheet that the incoming page no longer uses.
             oldLinks.forEach(oldLink => {
                 if (!newLinks.some(newEl => getBaseHref(newEl) === getBaseHref(oldLink))) {
                     oldLink.remove();
                 }
             });
 
-            // Step 1.5: Update Inline Styles 
-            // Specifically diffing head-level styles to avoid touching inline body elements
+            // Step 1.5: Sync `<style>` Blocks Inside `<head>` (e.g., Dynamic `.brand-font` Rules)
+            // Scoped strictly to `doc.head` / `document.head` so component `<style>` tags inside `<body>`
+            // are handled naturally during Phase 3 zone swapping.
             const newHeadStyles = Array.from(doc.head.querySelectorAll('style'));
             const oldHeadStyles = Array.from(document.head.querySelectorAll('style'));
 
@@ -183,31 +247,38 @@ async function navigateTo(url, pushState = true) {
 
 
             // =============================================================================
-            // --- Phase 2: LOADER STATE UPDATE & PRE-SCROLL LOCK ---
+            // --- PHASE 2: PRELOADER CAPTION SYNC & INSTANT TOP-SCROLL RESET ---
             // =============================================================================
             
-            // Silently sync the preloader text from the new DOM so the *next* click reflects it correctly
+            // Update the site name inside `#page-loader` in case the user entered a differently branded sub-site.
             const newLoaderTitle = doc.querySelector('#page-loader h4');
             const oldLoaderTitle = document.querySelector('#page-loader h4');
             if (newLoaderTitle && oldLoaderTitle) {
                 oldLoaderTitle.innerHTML = newLoaderTitle.innerHTML;
             }
 
-            // Assassinate smooth scrolling temporarily BEFORE the DOM height changes
-            // This prevents the browser from aggressively animating upward
+            // Temporarily disable CSS `scroll-behavior: smooth` BEFORE changing page content so jumping
+            // back to `y = 0` at the top of the new page happens in 0ms instead of visibly scrolling upward!
             document.documentElement.style.scrollBehavior = 'auto';
 
-            // Instantly snap scroll axes to zero while the old (potentially taller) DOM is still intact
+            // Snap viewport scroll coordinates to `(0, 0)` across all browser engines.
             window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
             document.documentElement.scrollTop = 0;
             document.body.scrollTop = 0;
 
 
             // =============================================================================
-            // --- Phase 3: DOM ZONE SWAPPING ---
+            // --- PHASE 3: ATOMIC DOM ZONE SWAPPING (KEEPING AUDIO ALIVE!) ---
             // =============================================================================
             
-            // Define the isolated architectural blocks to be updated atomically
+            // THE SECRET TO PERSISTENT AUDIO PLAYBACK:
+            // Instead of overwriting `document.body.innerHTML` (which would destroy `#global-player-zone`
+            // and kill the `<audio>` element!), we ONLY replace these three layout containers:
+            //   1. `'header'`                -> Top navbar (updates `.active` highlight & `aria-current="page"`)
+            //   2. `'#elara-layout-wrapper'` -> Optional `<aside>` sidebar + `<main id="main-content">`
+            //   3. `'#elara-master-footer'`  -> Bottom visual footer & legal band
+            // Meanwhile, `#global-player-zone` (injected below `<footer>` by `includes/footer.php`) stays
+            // 100% untouched in the live DOM, so `stardust-player.js` keeps playing seamlessly!
             const swapZones = [
                 'header',                    
                 '#elara-layout-wrapper',     
@@ -219,68 +290,82 @@ async function navigateTo(url, pushState = true) {
                 const currentEl = document.querySelector(selector);
                 
                 if (newEl && currentEl) {
-                    // Execute the primary DOM replacement
+                    // `.replaceWith(newEl)` swaps the old DOM subtree out and drops `newEl` into its exact spot!
                     currentEl.replaceWith(newEl);
 
-                    // Hack/Fix: `innerHTML` replacement does not execute `<script>` tags natively.
-                    // We must locate newly injected scripts, clone them, and re-append them to trigger execution.
-                    // This ensures plugins like the audio player or custom page scripts fire correctly.
+                    // CRITICAL BROWSER QUIRK — RE-EXECUTING INLINE `<script>` TAGS:
+                    // Per the HTML5 specification, `<script>` tags parsed via `DOMParser` (or `innerHTML`)
+                    // are marked "already started / inert" for security and DO NOT execute when inserted!
+                    // Pages like `album-releases.php` and `radio.php` include a small `<script>` at the bottom
+                    // that dispatches `stardust:playlist-update` with the page's JSON tracklist.
+                    // Solution: Find each inert `<script>` inside the newly swapped zone, build a brand-new
+                    // `<script>` element via `document.createElement('script')`, copy its attributes & code,
+                    // and `replaceChild()`—which tells the browser to execute it immediately!
                     const newlyInjectedEl = document.querySelector(selector);
                     const scripts = newlyInjectedEl.querySelectorAll('script');
                     
                     scripts.forEach(oldScript => {
                         const newScript = document.createElement('script');
-                        // Copy all attributes (src, async, defer, type)
+                        // Copy all attributes (`src`, `type`, `async`, `defer`, etc.)
                         Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
-                        // Copy inline script contents
+                        // Copy inline JavaScript source text
                         newScript.appendChild(document.createTextNode(oldScript.innerHTML));
-                        // Execute by replacing the dormant script with the active clone
+                        // Swap dormant `<script>` for live `<script>` -> browser executes the script now!
                         oldScript.parentNode.replaceChild(newScript, oldScript);
                     });
                 }
             });
 
-            // Update the browser tab title and URL bar
+            // Update the text shown in the browser tab (`document.title`) and update the browser's URL
+            // address bar via `history.pushState(stateObject, unusedTitle, newUrl)`!
             if (newTitle) document.title = newTitle;
             if (pushState) window.history.pushState({ url: url }, newTitle, url);
 
             // =============================================================================
-            // --- Phase 4: POST-SCROLL ENFORCEMENT & FOCUS ---
+            // --- PHASE 4: POST-SWAP SCROLL LOCK & WCAG SCREEN-READER FOCUS MANAGEMENT ---
             // =============================================================================
             
-            // Force a synchronous layout calculation so the browser knows the exact height 
-            // of the newly injected DOM before we run our final scroll logic.
+            // Reading `.offsetHeight` forces the browser to synchronously calculate the layout geometry
+            // ("reflow") of our newly injected DOM right now before the next frame paints.
             void document.documentElement.offsetHeight;
 
-            // A tiny timeout (15ms) ensures the main thread's render queue has fully cleared
+            // Wait 15ms (~1 animation frame at 60Hz) for the browser render queue to settle.
             setTimeout(() => {
-                // Re-enforce the 0,0 scroll axes just in case the browser tried to jump during render
+                // Re-confirm top-of-page `(0, 0)` scroll coordinates.
                 window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
                 document.documentElement.scrollTop = 0;
                 document.body.scrollTop = 0;
 
-                // THE ANCHOR: Physically move the browser's active focus to the main content area.
-                // This is critical for screen reader accessibility after an SPA transition.
+                // CRITICAL WCAG 2.1 AA ACCESSIBILITY STEP — FOCUS TRANSFER TO `#main-content`:
+                // On a normal hard reload, screen readers (VoiceOver on Mac/iOS, NVDA/JAWS on Windows)
+                // automatically start reading from the top of the new page. On an SPA soft swap, if we
+                // didn't move keyboard focus, focus would stay stranded on the old clicked link (or vanish
+                // onto `<body>` if that card was replaced)!
+                // Setting `tabindex="-1"` makes `<main id="main-content">` programmatically focusable
+                // without adding an extra Tab-key stop, and `.focus({ preventScroll: true })` moves the
+                // screen reader's cursor straight to the new page's main content!
                 const mainContent = document.getElementById('main-content') || document.body;
                 mainContent.setAttribute('tabindex', '-1');
                 mainContent.focus({ preventScroll: true }); 
-                // Clean up the tabindex if it was applied to the body to avoid outline issues
+                // If `#main-content` wasn't found and we fell back to `document.body`, clean up `tabindex`.
                 if (mainContent === document.body) mainContent.removeAttribute('tabindex');
 
-                // Resurrect smooth scrolling capabilities for the user
+                // Restore normal CSS smooth scrolling now that the page transition is complete.
                 document.documentElement.style.scrollBehavior = '';
 
-                // Dispatch global event signifying the soft-load sequence has completely finished
+                // Broadcast `'elara:loaded'` so `header.php` hides `#page-loader`, `footer.php` logs
+                // optional analytics, `stardust-player.js` highlights active tracks, and email links hydrate!
                 document.dispatchEvent(new CustomEvent('elara:loaded'));
             }, 15);
 
         } else {
-            // Fallback: If the target page is missing the core layout ID, it's not an Elara page.
-            // Abort the SPA routine and execute a standard browser hard redirect.
+            // Safety Fallback: If the fetched URL was an external tool or standalone HTML file without
+            // `#elara-layout-wrapper`, perform a normal browser navigation.
             window.location.href = url;
         }
     } catch (error) {
-        // Fallback: On any network or parsing failure, fail gracefully to a hard redirect.
+        // Safety Fallback: If `fetch()` failed (offline, 404/500 HTTP status, etc.), let the browser
+        // navigate normally so Nginx/PHP displays the appropriate error document cleanly.
         console.error('Elara SPA Error:', error);
         window.location.href = url;
     }
@@ -288,14 +373,19 @@ async function navigateTo(url, pushState = true) {
 
 /**
  * -----------------------------------------------------------------------------------------
- * Elara Secure Mail Obfuscator
+ * STEP 4: ANTI-SPAM EMAIL OBFUSCATOR (`initializeSecureEmails`)
  * -----------------------------------------------------------------------------------------
- * Re-assembles securely fragmented email components (user, domain, TLD) into standard 
- * `mailto:` anchor tags. This prevents simple bot scrapers from harvesting email addresses.
+ * Why split email addresses into `data-u`, `data-d`, and `data-t` attributes?
+ *   Automated spam bots scrape raw HTML looking for `mailto:name@domain.com` strings.
+ *   In HTML, you can write:
+ *     `<a class="elara-secure-mail" data-u="contact" data-d="raggiesoft" data-t="com">Email Us</a>`
+ *   Spam bots scanning raw HTML see no `@` address, while real visitors running JavaScript
+ *   get a working `href="mailto:contact@raggiesoft.com"` assembled automatically!
  */
 function initializeSecureEmails() {
     document.querySelectorAll('.elara-secure-mail').forEach(link => {
-        // State lock: Prevent double-binding if the link persists across SPA transitions
+        // `link.dataset.secured` reads/writes the `data-secured="..."` HTML attribute.
+        // Skipping already-processed links avoids redundant DOM work across SPA navigations.
         if (link.dataset.secured === "true") return;
         
         const user = link.getAttribute('data-u');
@@ -303,20 +393,20 @@ function initializeSecureEmails() {
         const tld = link.getAttribute('data-t');
         
         if (user && domain && tld) {
-            // Assemble the complete email string in memory
+            // Template literal (`` `${user}@${domain}.${tld}` ``) interpolates variables into a string.
             const email = `${user}@${domain}.${tld}`;
             
-            // Inject the functional mailto protocol into the href attribute
+            // Attach the live `mailto:` URL so clicking opens the visitor's default mail app.
             link.setAttribute('href', `mailto:${email}`);
             
-            // Mark the element as processed to flag the state lock
+            // Mark this element as hydrated.
             link.dataset.secured = "true";
         }
     });
 }
 
-// Ensure the secure email logic runs on the initial hard page load
+// Run once when the initial page finishes parsing...
 document.addEventListener('DOMContentLoaded', initializeSecureEmails);
 
-// Ensure the secure email logic re-evaluates the DOM every time Elara fetches a new page
+// ...and re-run automatically after every Elara SPA soft navigation (`elara:loaded`)!
 document.addEventListener('elara:loaded', initializeSecureEmails);
