@@ -25,7 +25,7 @@ Open **`http://localhost:8000`** in your browser to explore the live interactive
 - **`/`** — Landing page & interactive architecture cards
 - **`/project`** — Hierarchical JSON route inheritance (`common` block) with contextual sidebar
 - **`/project/about`** — Child route layout override (`"sidebar": false` full-width view)
-- **`/project/secret-page`** — Decoupled route mapping (`/project/secret-page` $\rightarrow$ `pages/projects/literally-any-name.php`)
+- **`/project/secret-page`** — Decoupled route mapping (`/project/secret-page` → `pages/projects/literally-any-name.php`)
 - **`/project/dynamic-directory`** — `$_GET` query string parameter routing (`?id=alpha`) across soft SPA transitions
 - **`/project/album-releases`** — Persistent **Stardust Audio Player**, Markdown lyrics modal, DSP store selector, and Schema.org JSON-LD injection
 - **`/project/radio`** — Multi-catalog JSON playlist aggregator with ISRC deduplication and smart album shuffling
@@ -37,7 +37,7 @@ Open **`http://localhost:8000`** in your browser to explore the live interactive
 The Stardust Engine is built on the conviction that resilient software must respect both server infrastructure and the user's cognitive load:
 1. **Zero-Database Architecture**: 100% flat-file JSON and Markdown data stores read natively via PHP 8.5 arrays. Zero SQL connection pools, zero ORM overhead, and near-instant Time-to-First-Byte (TTFB).
 2. **Elara Vanilla JS SPA Router (`assets/js/elara-spa.js`)**: Intercepts internal `<a>` clicks, fetches the next view asynchronously, diffs `<head>` stylesheets/themes, and swaps `#elara-layout-wrapper` and `#elara-master-footer` while keeping `#global-player-zone` untouched—allowing continuous audio playback across page navigations.
-3. **Strict WCAG 2.1 AA / Section 508 Compliance**: Every template and CSS variable in `assets/css/root.css` is calibrated for $\ge 4.5:1$ contrast across both Light Mode (`[data-bs-theme="light"]`) and Dark Mode (`[data-bs-theme="dark"]` / `@media (prefers-color-scheme: dark)`), with automatic `#main-content` focus transfer after every SPA transition.
+3. **Strict WCAG 2.1 AA / Section 508 Compliance**: Every template and CSS variable in `assets/css/root.css` is calibrated for ≥ 4.5:1 contrast across both Light Mode (`[data-bs-theme="light"]`) and Dark Mode (`[data-bs-theme="dark"]` / `@media (prefers-color-scheme: dark)`), with automatic `#main-content` focus transfer after every SPA transition.
 
 ---
 
