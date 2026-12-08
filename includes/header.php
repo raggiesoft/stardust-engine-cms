@@ -141,9 +141,12 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
     <!-- Open Graph (`og:*`) Protocol Tags: Read by Discord, iMessage, Slack, Facebook, and LinkedIn when someone pastes a link! -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="<?php echo htmlspecialchars($resolvedSiteName); ?>">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:logo" content="https://assets.raggiesoft.com/common/images/favicons/web-app-manifest-512x512.png">
     <meta property="og:title" content="<?php echo htmlspecialchars($resolvedOgTitle); ?>">
     <meta property="og:description" content="<?php echo htmlspecialchars($resolvedOgDesc); ?>">
     <meta property="og:image" content="<?php echo htmlspecialchars($resolvedOgImage); ?>">
+    <meta property="og:image:alt" content="<?php echo htmlspecialchars($resolvedOgTitle . ' — ' . $resolvedSiteName); ?>">
     <meta property="og:url" content="<?php echo htmlspecialchars($resolvedCanonicalUrl); ?>">
 
     <!-- Twitter / X Large Summary Card Tags -->
@@ -151,6 +154,7 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
     <meta name="twitter:title" content="<?php echo htmlspecialchars($resolvedOgTitle); ?>">
     <meta name="twitter:description" content="<?php echo htmlspecialchars($resolvedOgDesc); ?>">
     <meta name="twitter:image" content="<?php echo htmlspecialchars($resolvedOgImage); ?>">
+    <meta name="twitter:image:alt" content="<?php echo htmlspecialchars($resolvedOgTitle . ' — ' . $resolvedSiteName); ?>">
 
     <!-- Canonical URL: Tells search engines the single official URL for this page to prevent duplicate-URL penalties -->
     <link rel="canonical" href="<?php echo htmlspecialchars($resolvedCanonicalUrl); ?>">
