@@ -97,6 +97,16 @@ $resolvedTitle = $pageTitle ?? $resolvedSiteName;
 $resolvedOgTitle = $ogTitle ?? $resolvedTitle;
 $resolvedOgDesc = $ogDescription ?? 'A blazing-fast, zero-database flat-file CMS powered by PHP 8.5 and the Elara Vanilla JS SPA Router.';
 $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-default.svg');
+// Infer the image MIME type from the URL path extension (with optional router overrides)
+// so Facebook, Discord, and LinkedIn know the image format and dimensions before fetching pixels.
+$resolvedOgImgPath = strtolower((string)parse_url($resolvedOgImage, PHP_URL_PATH));
+$resolvedOgImageType = $ogImageType ?? (
+    str_ends_with($resolvedOgImgPath, '.svg') ? 'image/svg+xml' :
+    (str_ends_with($resolvedOgImgPath, '.png') ? 'image/png' :
+    (str_ends_with($resolvedOgImgPath, '.webp') ? 'image/webp' : 'image/jpeg'))
+);
+$resolvedOgImageWidth  = (int)($ogImageWidth ?? 1200);
+$resolvedOgImageHeight = (int)($ogImageHeight ?? 630);
 ?>
 <!doctype html>
 <?php // `lang="en"` tells screen readers which pronunciation dictionary to use; `data-bs-theme="dark"` is injected server-side only when forced by route config. ?>
@@ -146,6 +156,10 @@ $resolvedOgImage = $ogImage ?? ($scheme . '://' . $host . '/assets/images/og-def
     <meta property="og:title" content="<?php echo htmlspecialchars($resolvedOgTitle); ?>">
     <meta property="og:description" content="<?php echo htmlspecialchars($resolvedOgDesc); ?>">
     <meta property="og:image" content="<?php echo htmlspecialchars($resolvedOgImage); ?>">
+    <meta property="og:image:secure_url" content="<?php echo htmlspecialchars($resolvedOgImage); ?>">
+    <meta property="og:image:type" content="<?php echo htmlspecialchars($resolvedOgImageType); ?>">
+    <meta property="og:image:width" content="<?php echo $resolvedOgImageWidth; ?>">
+    <meta property="og:image:height" content="<?php echo $resolvedOgImageHeight; ?>">
     <meta property="og:image:alt" content="<?php echo htmlspecialchars($resolvedOgTitle . ' — ' . $resolvedSiteName); ?>">
     <meta property="og:url" content="<?php echo htmlspecialchars($resolvedCanonicalUrl); ?>">
 
