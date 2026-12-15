@@ -448,7 +448,7 @@ $resolvedOgImageHeight = (int)($ogImageHeight ?? 630);
   <body class="d-flex flex-column min-vh-100">
     
     <!-- WCAG 2.1 AA Bypass Block (2.4.1): Invisible until a keyboard user presses `Tab`, allowing them to jump straight past the navbar to `#main-content`! -->
-    <a href="#main-content" class="visually-hidden-focusable p-3 m-2 bg-primary text-white rounded position-absolute start-0 top-0 z-3 text-decoration-none fw-bold shadow">
+    <a href="#main-content" class="rs-skip-link visually-hidden-focusable p-3 m-2 bg-primary text-white rounded position-fixed start-0 top-0 text-decoration-none fw-bold shadow" style="z-index: 10000;">
         Skip to Main Content
     </a>
     
